@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Account from './Account.jsx'
+import { EventJoin } from './Participation.jsx'
 import { categories, filterEvents } from './events.js'
 import { usePublicEvents } from './usePublicEvents.js'
 import { displayManila } from './event-time.js'
@@ -30,7 +31,7 @@ export default function App() {
           <div className="filters"><label>Search activities<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by title or location" /></label>
           <label>Activity type<select value={category} onChange={e => setCategory(e.target.value)}>{['All activities', ...categories].map(value => <option key={value}>{value}</option>)}</select></label></div>
           {loading && <p role="status">Loading activities…</p>}{error && <p role="alert">{error}</p>}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">{visible.map(event => <article key={event.id} className="event-card"><span className="tag">{event.lifecycle_status === 'canceled' ? 'Canceled · ' : ''}{event.category}</span><h3>{event.title}</h3><p className="location">{event.location}</p><p>{event.description}</p>{!demo && <><p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)} (Philippine time)</p><p>Capacity: {event.capacity}</p><details><summary>Activity details</summary><p><strong>Supplies:</strong> {event.supplies}</p><p><strong>Instructions:</strong> {event.participant_instructions}</p><p><strong>Safety:</strong> {event.safety_plan}</p><p><strong>Waste handover:</strong> {event.waste_handover_plan}</p></details></>}<div className="event-footer"><span>{event.organizer}</span><small>{demo ? 'Sample activity' : event.lifecycle_status === 'canceled' ? 'Event canceled' : 'Registration coming in a later milestone'}</small></div></article>)}</div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">{visible.map(event => <article key={event.id} className="event-card"><span className="tag">{event.lifecycle_status === 'canceled' ? 'Canceled · ' : ''}{event.category}</span><h3>{event.title}</h3><p className="location">{event.location}</p><p>{event.description}</p>{!demo && <><p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)} (Philippine time)</p><p>Capacity: {event.capacity}</p><details><summary>Activity details</summary><p><strong>Supplies:</strong> {event.supplies}</p><p><strong>Instructions:</strong> {event.participant_instructions}</p><p><strong>Safety:</strong> {event.safety_plan}</p><p><strong>Waste handover:</strong> {event.waste_handover_plan}</p></details></>}<div className="event-footer"><span>{event.organizer}</span>{demo ? <small>Sample activity</small> : <EventJoin event={event} />}</div></article>)}</div>
           {!loading && !error && !visible.length && <p className="empty">No activities match your search. Try a different activity type or keyword.</p>}
         </section>
         <Account />
