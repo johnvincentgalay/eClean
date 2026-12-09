@@ -44,3 +44,23 @@ h3{font-size:1.15rem;font-weight:800;line-height:1.3}
 .organizer ul{list-style:disc;padding-left:20px;margin-top:10px;color:#455b4d}
 .site-footer{border-top:1px solid #d8e4dc;padding:22px 0;color:#506357;font-size:.85rem}
 @media(max-width:720px){.hero,.organizer,.filters{grid-template-columns:1fr}.hero{margin-top:16px;gap:24px}.nav{gap:10px}nav{gap:14px}.section{margin-block:30px}}
+
+/* Account and organization workspace */
+.workspace{border-top:1px solid #d3dfd6;padding-top:28px}
+.work-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.work-card{background:white;border:1px solid #d3dfd6;border-radius:14px;padding:22px;display:grid;gap:12px;margin-bottom:12px;min-width:0;overflow-wrap:anywhere}
+.auth-card{max-width:500px}
+.work-card p{color:#455b4d}
+.work-form{display:grid;gap:12px}
+.work-form label,.member-row label{display:grid;gap:5px;font-size:.86rem;font-weight:700}
+textarea{min-width:0;width:100%;padding:12px;background:white;border:1px solid #9db0a2;border-radius:9px;color:#193b30;min-height:100px;font:inherit}
+.primary-btn,.secondary-btn{padding:10px 16px;border-radius:9px;font-weight:700;cursor:pointer;min-height:44px}
+.primary-btn{background:#28684c;color:white;border:1px solid #28684c}
+.secondary-btn{background:white;color:#22563b;border:1px solid #9db0a2}
+button:disabled{opacity:.55;cursor:not-allowed}
+.work-heading{margin:24px 0 12px}
+.work-actions{display:flex;flex-wrap:wrap;gap:8px}
+.work-message{background:white;border:1px solid #9db0a2;padding:12px 16px;border-radius:9px;margin-bottom:12px;overflow-wrap:anywhere}
+.member-row{display:grid;grid-template-columns:1.5fr 1fr auto;gap:10px;align-items:center;border-top:1px solid #d3dfd6;padding-top:12px}
+.member-row code,.account-id code{font-size:.8rem;overflow-wrap:anywhere}
+@media(max-width:720px){.work-grid,.member-row{grid-template-columns:1fr}.work-card{padding:16px}}
