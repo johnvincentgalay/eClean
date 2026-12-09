@@ -12,21 +12,24 @@ export function EventJoin({event}){
     let active=true
     async function refresh(user){
       if(!active)return
-      setSession(user);setRegistered(false);setMessage('')
+      setSession(user);setRegistered(false);if(!user)setMessage('')
       if(!user)return
       const result=await supabase.from('event_registrations').select('status').eq('event_id',event.id).eq('user_id',user.id).maybeSingle()
-      if(active&&!result.error)setRegistered(result.data?.status==='registered')
+      if(active&&currentUser?.id===user.id&&!result.error)setRegistered(result.data?.status==='registered')
     }
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{setTimeout(()=>refresh(s?.user||null),0)})
-    return()=>{active=false;subscription.unsubscribe()}
+    let currentUser=null
+    const changed=()=>refresh(currentUser)
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{currentUser=s?.user||null;setTimeout(()=>refresh(currentUser),0)})
+    window.addEventListener('eclean-participation-changed',changed)
+    return()=>{active=false;subscription.unsubscribe();window.removeEventListener('eclean-participation-changed',changed)}
   },[event.id])
   async function join(){
     setBusy(true);setMessage('')
     try{
       const r=await supabase.rpc('set_event_registration',{p_event:event.id,p_join:true})
       if(r.error)throw r.error
-      setRegistered(true);setMessage('Registration confirmed.')
-      window.dispatchEvent(new Event('eclean-participation-changed'))
+      setRegistered(true)
+      window.dispatchEvent(new Event('eclean-participation-changed'));setMessage('Registration confirmed.')
     }catch(e){setMessage(e.message||'Registration failed.')}
     finally{setBusy(false)}
   }
