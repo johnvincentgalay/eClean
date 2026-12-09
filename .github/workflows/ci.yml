@@ -1,7 +1,7 @@
 name: Frontend checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'milestone/**']
   push:
     branches: [main]
   workflow_dispatch:
