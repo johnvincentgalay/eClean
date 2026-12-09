@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# eClean frontend
+node_modules/
+dist/
+.env.*
+!.env.example
+*.local
+coverage/
