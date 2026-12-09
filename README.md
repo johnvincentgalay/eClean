@@ -17,7 +17,7 @@ Open the local URL printed by Vite. Run `npm test` for the example filtering tes
 
 ## Current status
 
-Milestone 2 adds email/password account screens, profiles, organization review and organization-scoped member management. These require a dedicated development Supabase project and the reviewed schema draft. Events remain fictional examples; live event registration and deployment are not implemented yet. Do not enter actual participant details.
+Milestones 2–3 add individual accounts, organization review, scoped member management, event submission, event review, public event browsing, rescheduling and cancellation. These require a dedicated development Supabase project and the reviewed schema drafts. Without configuration the site displays clearly marked fictional examples. Volunteer registration, attendance and deployment are not implemented yet. Do not enter actual participant details.
 
 - [Authentication setup](docs/auth-setup.md)
 - [Database design](docs/database-design.md)
