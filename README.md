@@ -17,8 +17,9 @@ Open the local URL printed by Vite. Run `npm test` for the example filtering tes
 
 ## Current status
 
-Milestone 1 is a frontend preview with fictional sample events, working search and category filters, responsive layout and a proposed database design. No authentication, live event registration, Supabase connection or deployed website exists yet. Do not enter actual participant details.
+Milestone 2 adds email/password account screens, profiles, organization review and organization-scoped member management. These require a dedicated development Supabase project and the reviewed schema draft. Events remain fictional examples; live event registration and deployment are not implemented yet. Do not enter actual participant details.
 
+- [Authentication setup](docs/auth-setup.md)
 - [Database design](docs/database-design.md)
 - [Development roadmap](docs/roadmap.md)
 
