@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import { categories } from './events.js'
+import { ParticipantManager } from './Participation.jsx'
 import { manilaInstant, displayManila } from './event-time.js'
 
 const fields = [
@@ -76,6 +77,7 @@ export default function EventWorkspace({ organizations, memberships, user, admin
     {own.map(event=><article className="work-card" key={event.id}><h3>{event.title}</h3><p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)}</p><p>{event.location} · {event.review_status} · {event.lifecycle_status}</p>
       {event.lifecycle_status==='scheduled'&&<><details><summary>Reschedule (requires review again)</summary><form className="work-form" onSubmit={e=>reschedule(e,event)}><label>New start (Philippine time)<input type="datetime-local" name="start" required/></label><label>New end (Philippine time)<input type="datetime-local" name="end" required/></label><button className="primary-btn" disabled={busy}>Submit new schedule</button></form></details>
         <button className="secondary-btn" disabled={busy} onClick={()=>{if(window.confirm('Cancel this event? This cannot be undone.'))mutate(()=>supabase.from('events').update({lifecycle_status:'canceled'}).eq('id',event.id).select('id').single(),'Event canceled.')}}>Cancel event</button></>}
+      <ParticipantManager event={event} />
     </article>)}
     {admin&&<><h3 className="work-heading">Administrator · Event review</h3>{!pending.length&&<p>No pending events from other organizations.</p>}
       {pending.map(event=><ReviewCard key={event.id} event={event} busy={busy} review={status=>mutate(()=>supabase.from('events').update({review_status:status}).eq('id',event.id).eq('review_status','pending').select('id').single(),'Event review recorded.')}/>)}
