@@ -6,7 +6,7 @@ export const participantFields=[
 ]
 export function participantInstructions(form, instructions){
  const base=String(instructions??'').trim()
- if(base.length<3||base.length>500)throw new Error('Enter participant instructions (3–500 characters).')
+ if(base.length<3||base.length>450)throw new Error('Enter participant instructions (3–450 characters).')
  const lines=participantFields.map(([name,label,min,max])=>{
   const value=String(form.get(name)??'').trim()
   if(value.length<min||value.length>max)throw new Error('Complete '+label.toLowerCase()+'.')
