@@ -112,8 +112,7 @@ function Workspace({ user }) {
   function removeMember(row) {
     mutate(() => supabase.from('organization_members').delete().eq('organization_id',row.organization_id).eq('user_id',row.user_id).select('user_id').single(), 'Membership removed.')
   }
-  const organizer=!!data?.orgs.some(o=>o.review_status==='approved'&&(o.created_by===user.id||data.members.some(m=>m.organization_id===o.id&&m.user_id===user.id&&m.role==='organizer')))
-  const {sections,active}=useWorkspaceNavigation(organizer,!!data?.admin,!!data)
+  const {sections,active}=useWorkspaceNavigation(true,!!data?.admin,!!data)
   if (!data) return <><p role="status">{error ? 'Workspace unavailable.' : 'Loading workspace…'}</p>{error && <p role="alert">{error}</p>}<button className="secondary-btn" onClick={() => setRevision(v => v+1)}>Retry</button></>
   const owned = data.orgs.filter(o => o.created_by === user.id)
   const joined = data.members.filter(m => m.user_id === user.id)
@@ -153,7 +152,7 @@ function Workspace({ user }) {
     {joined.map(m => <article className="work-card" key={m.organization_id}><h3>{data.orgs.find(o=>o.id===m.organization_id)?.name || 'Organization'}</h3><p>{m.role}</p><button className="secondary-btn" disabled={busy} onClick={() => removeMember(m)}>Leave organization</button></article>)}
         </section>
         {active==='participation'&&<Participation user={user}/>}
-        {active==='event-workspace'&&organizer&&<EventWorkspace organizations={data.orgs} memberships={data.members} user={user}/>}
+        {active==='event-workspace'&&<EventWorkspace organizations={data.orgs} memberships={data.members} user={user}/>}
         {active==='admin-workspace'&&data.admin&&<AdminDashboard onReview={()=>setRevision(v=>v+1)}/>}
       </div>
     </div>

@@ -12,13 +12,14 @@ const fields = [
   ['participant_instructions','Participant instructions',3,1500],['safety_plan','Public safety arrangements',10,1500],
   ['waste_handover_plan','Waste handover arrangements (or why not applicable)',3,1500]
 ]
-const columns='id,organization_id,title,category,description,location,starts_at,ends_at,capacity,review_status,lifecycle_status'
+const columns='id,organization_id,creator_id,title,category,description,location,starts_at,ends_at,capacity,review_status,lifecycle_status'
 export default function EventWorkspace({ organizations, memberships, user }) {
   const [events,setEvents]=useState([])
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
   const [revision,setRevision]=useState(0)
+  const [hostType,setHostType]=useState('individual')
   const eligible=organizations.filter(o=>o.review_status==='approved' && (o.created_by===user.id || memberships.some(m=>m.organization_id===o.id && m.user_id===user.id && m.role==='organizer')))
   const ids=eligible.map(o=>o.id)
   useEffect(()=>{const refresh=()=>setRevision(n=>n+1);window.addEventListener('eclean-events-changed',refresh);return()=>window.removeEventListener('eclean-events-changed',refresh)},[])
@@ -50,8 +51,12 @@ export default function EventWorkspace({ organizations, memberships, user }) {
       const starts_at=manilaInstant(String(form.get('start')))
       const ends_at=manilaInstant(String(form.get('end')))
       if(ends_at<=starts_at)throw new Error('End time must be after start time.')
+      const selectedHost=String(form.get('host_type')||'individual')
+      const organizationId=selectedHost==='organization'?String(form.get('org')||''):null
+      if(!['individual','organization'].includes(selectedHost))throw new Error('Choose an event host.')
+      if(selectedHost==='organization'&&!ids.includes(organizationId))throw new Error('Choose an approved organization that you manage.')
       const values=Object.fromEntries(fields.map(([key])=>[key,String(form.get(key)).trim()]))
-      return supabase.from('events').insert({...values,organization_id:form.get('org'),category:form.get('category'),starts_at,ends_at,capacity:Number(form.get('capacity')),permission_confirmed:form.has('permission')}).select('id').single()
+      return supabase.from('events').insert({...values,organization_id:organizationId,category:form.get('category'),starts_at,ends_at,capacity:Number(form.get('capacity')),permission_confirmed:form.has('permission')}).select('id').single()
     },'Event submitted for review.')
   }
   function reschedule(e,event){
@@ -59,16 +64,17 @@ export default function EventWorkspace({ organizations, memberships, user }) {
     const form=new FormData(e.currentTarget)
     mutate(()=>supabase.from('events').update({starts_at:manilaInstant(String(form.get('start'))),ends_at:manilaInstant(String(form.get('end'))),review_status:'pending'}).eq('id',event.id).select('id').single(),'New schedule submitted for review.')
   }
-  const own=events.filter(e=>ids.includes(e.organization_id))
-  if(!eligible.length)return null
+  const own=events.filter(e=>e.organization_id===null?e.creator_id===user.id:ids.includes(e.organization_id))
   return <section id="event-workspace" aria-label="Event management">
-    <div className="panel-heading"><h2>Manage environmental events</h2><p>Plan activities, manage participants and complete event reports for your organizations.</p></div>
+    <div className="panel-heading"><h2>Manage environmental events</h2><p>Create activities as an individual or on behalf of an approved organization, then manage participants and event reports.</p></div>
     {error&&<p className="work-message" role="alert">{error}</p>}{message&&<p className="work-message" role="status">{message}</p>}
     {eligible.map(org=><article className="work-card" key={org.id}><h3>{org.name} · Activity overview</h3><Metrics scope="organization" orgId={org.id} revision={revision}/></article>)}
-    {eligible.length>0&&<article className="work-card">
-      <h3>Submit a new event</h3><p>All submissions require administrator review. Enter public-facing details only; do not enter participant contacts or private information.</p>
+    <article className="work-card">
+      <h3>Submit a new event</h3><p>All submissions require administrator review. You can host an activity as an individual or through an approved organization. Enter public-facing details only; do not enter participant contacts or private information.</p>
+      {!eligible.length&&<p className="notice">You can create an individual event now. To host under an organization, first register it and wait for administrator approval.</p>}
       <form onSubmit={create} className="work-form">
-        <label>Host organization<select name="org">{eligible.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+        <label>Event host<select name="host_type" value={hostType} onChange={e=>setHostType(e.target.value)}><option value="individual">Myself (individual)</option>{eligible.length>0&&<option value="organization">An organization I manage</option>}</select></label>
+        {hostType==='organization'&&<label>Host organization<select name="org" required defaultValue=""><option value="" disabled>Choose an organization</option>{eligible.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
         <label>Activity type<select name="category">{categories.map(c=><option key={c}>{c}</option>)}</select></label>
         {fields.map(([key,label,min,max])=><label key={key}>{label}{key==='title'||key==='location'?<input name={key} minLength={min} maxLength={max} required/>:<textarea name={key} minLength={min} maxLength={max} required/>}</label>)}
         <label>Start (Philippine time)<input name="start" type="datetime-local" required/></label><label>End (Philippine time)<input name="end" type="datetime-local" required/></label>
@@ -76,8 +82,8 @@ export default function EventWorkspace({ organizations, memberships, user }) {
         <label className="check-line"><input type="checkbox" name="permission" required/> Organizer confirms necessary site permissions and responsibility for safety, supplies and waste handover.</label>
         <button className="primary-btn" disabled={busy}>Submit event</button>
       </form>
-    </article>}
-    {own.map(event=><article className="work-card" key={event.id}><h3>{event.title}</h3><p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)}</p><p>{event.location} · {event.review_status} · {event.lifecycle_status}</p>
+    </article>
+    {own.map(event=><article className="work-card" key={event.id}><h3>{event.title}</h3><p>{event.organization_id?'Organization-hosted event':'Individually hosted event'} · {displayManila(event.starts_at)} – {displayManila(event.ends_at)}</p><p>{event.location} · {event.review_status} · {event.lifecycle_status}</p>
       {event.lifecycle_status==='scheduled'&&<><details><summary>Reschedule (requires review again)</summary><form className="work-form" onSubmit={e=>reschedule(e,event)}><label>New start (Philippine time)<input type="datetime-local" name="start" required/></label><label>New end (Philippine time)<input type="datetime-local" name="end" required/></label><button className="primary-btn" disabled={busy}>Submit new schedule</button></form></details>
         <button className="secondary-btn" disabled={busy} onClick={()=>{if(window.confirm('Cancel this event? This cannot be undone.'))mutate(()=>supabase.from('events').update({lifecycle_status:'canceled'}).eq('id',event.id).select('id').single(),'Event canceled.')}}>Cancel event</button></>}
       <ParticipantManager event={event} />

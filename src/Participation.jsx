@@ -116,7 +116,7 @@ export function ParticipantManager({event}){
  },[event.id,revision])
  async function post(e){
   e.preventDefault();const form=e.currentTarget;const f=new FormData(form);setBusy(true);setMessage('');setError('')
-  try{const r=await supabase.from('announcements').insert({event_id:event.id,organization_id:event.organization_id,message:String(f.get('message')).trim()}).select('id').single();if(r.error)throw r.error;setMessage('Announcement published.');form.reset();setRevision(n=>n+1);window.dispatchEvent(new Event('eclean-participation-changed'))}
+  try{const r=await supabase.from('announcements').insert({event_id:event.id,message:String(f.get('message')).trim()}).select('id').single();if(r.error)throw r.error;setMessage('Announcement published.');form.reset();setRevision(n=>n+1);window.dispatchEvent(new Event('eclean-participation-changed'))}
   catch(err){setError(err.message||'Announcement failed.')}finally{setBusy(false)}
  }
  return <details><summary>Participants and announcements</summary>

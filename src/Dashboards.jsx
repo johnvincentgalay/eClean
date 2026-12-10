@@ -35,7 +35,7 @@ export default function AdminDashboard({onReview}){
   async function load(){
    const results=await Promise.all([
     supabase.from('organizations').select('id,name,description').eq('review_status','pending').order('created_at').limit(100),
-    supabase.from('events').select('id,title,description,organization_id,category,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan').eq('review_status','pending').eq('lifecycle_status','scheduled').order('created_at').limit(100),
+    supabase.from('events').select('id,title,description,organization_id,organizations(name),category,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan').eq('review_status','pending').eq('lifecycle_status','scheduled').order('created_at').limit(100),
     supabase.from('location_suggestions').select('id,location,category,description').eq('review_status','pending').order('created_at').limit(100),
     supabase.from('review_history').select('id,target_type,target_label,decision,note,reviewer_id,created_at').order('created_at',{ascending:false}).range(page*25,page*25+24)
    ])
@@ -72,7 +72,7 @@ export default function AdminDashboard({onReview}){
   <p>Showing up to 100 pending submissions, oldest first. Review decisions are recorded in the audit history.</p>
   {!data[tab].length&&<p>No pending submissions.</p>}
   {data[tab].map(item=><article className="work-card" key={item.id}><h3>{item.name||item.title||item.location}</h3><p>{item.description}</p>
-   {tab==='event'&&<><p>{item.category} · {item.location} · Capacity {item.capacity}</p><p>{displayManila(item.starts_at)} – {displayManila(item.ends_at)}</p>{[['Site permission',item.permission_confirmed?'Confirmed by organizer':'Not confirmed'],['Supplies',item.supplies],['Instructions',item.participant_instructions],['Safety',item.safety_plan],['Waste handover',item.waste_handover_plan]].map(([label,value])=><p key={label}><strong>{label}: </strong>{value}</p>)}<small>Administrator approval is not a site permit or safety certification.</small></>}
+   {tab==='event'&&<><p><strong>Host:</strong> {item.organizations?.name||'Individual organizer'}</p><p>{item.category} · {item.location} · Capacity {item.capacity}</p><p>{displayManila(item.starts_at)} – {displayManila(item.ends_at)}</p>{[['Site permission',item.permission_confirmed?'Confirmed by organizer':'Not confirmed'],['Supplies',item.supplies],['Instructions',item.participant_instructions],['Safety',item.safety_plan],['Waste handover',item.waste_handover_plan]].map(([label,value])=><p key={label}><strong>{label}: </strong>{value}</p>)}<small>Administrator approval is not a site permit or safety certification.</small></>}
    {tab==='suggestion'&&<p>{item.category}</p>}
    <form className="work-form" onSubmit={e=>review(e,item)}><label>Review note (required for rejection)<textarea name="note" maxLength={1000} placeholder="Administrative reason; do not include sensitive information"/></label><div className="work-actions"><button className="primary-btn" type="submit" value="approved" disabled={busy}>Approve</button><button className="secondary-btn" type="submit" value="rejected" disabled={busy}>Reject</button></div></form>
   </article>)}
