@@ -71,3 +71,6 @@ summary{cursor:pointer;font-weight:700;color:#22563b;padding-block:8px}
 details p{margin-block:6px}
 
 .join-panel{display:grid;gap:8px;margin-top:8px}.join-panel a{text-align:center}.join-panel p{font-size:.85rem}.work-card details{border-top:1px solid #d3dfd6;padding-top:10px}.work-card details>p{overflow-wrap:anywhere}
+
+.attendance-row{display:grid;gap:8px;border-top:1px solid #d3dfd6;padding:14px 0}.certificate-wrap{display:grid;gap:12px;margin-top:12px}.certificate-body{border:2px solid #28684c;background:#fff;color:#193b30;text-align:center;padding:clamp(16px,4vw,36px);display:grid;gap:10px}.certificate-body h3{font-size:1.6rem}.certificate-id{font-size:.75rem;overflow-wrap:anywhere}
+@media print{body:has(.certificate-print) *:not(:has(.certificate-print)):not(.certificate-print):not(.certificate-print *){display:none!important}body:has(.certificate-print) .certificate-print button{display:none!important}body:has(.certificate-print) .certificate-print{position:absolute;inset:0 auto auto 0;width:100%;margin:0;display:block}.certificate-print .certificate-body{padding:36px;break-inside:avoid;min-height:60vh}}
