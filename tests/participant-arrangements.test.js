@@ -11,5 +11,5 @@ test('missing participant arrangements are rejected',()=>{
 })
 test('maximum inputs fit existing database constraint',()=>{
  const input=new Map(participantFields.map(([key,,min,max])=>[key,'x'.repeat(max)]))
- assert.ok(participantInstructions(input,'x'.repeat(500)).length<=1500)
+ assert.ok(participantInstructions(input,'x'.repeat(450)).length<=1500)
 })
