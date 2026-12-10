@@ -9,9 +9,9 @@ insert into public.profiles(id,display_name) values
 -- An individual can submit an event without an organization.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
-insert into public.events(category,title,description,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan)
+insert into public.events(organization_id,category,title,description,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan)
 values(
- 'Cleanup drive','Individual coastal cleanup',
+ null,'Cleanup drive','Individual coastal cleanup',
  'A fictional cleanup event submitted by an individual host.','Public meeting place',
  now()+interval '10 days',now()+interval '10 days 2 hours',1,'Gloves and sacks',
  'Meet at the public meeting point.','true','Supervised safe site','Organizer will coordinate waste handover'
