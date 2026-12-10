@@ -1,7 +1,7 @@
 import { useEffect,useState } from 'react'
 import { availableSections,resolveSection } from './workspace-navigation.js'
 
-export function useWorkspaceNavigation(organizer,admin){
+export function useWorkspaceNavigation(organizer,admin,ready){
  const sections=availableSections({organizer,admin})
  const [hash,setHash]=useState(()=>window.location.hash)
  useEffect(()=>{
@@ -11,8 +11,8 @@ export function useWorkspaceNavigation(organizer,admin){
  },[])
  const active=resolveSection(hash,sections)
  useEffect(()=>{
-  if(sections.some(s=>'#'+s.id===hash))document.getElementById('workspace-panel')?.scrollIntoView({block:'start'})
- },[hash,active])
+  if(ready&&sections.some(s=>'#'+s.id===hash))document.getElementById('workspace-panel')?.scrollIntoView({block:'start'})
+ },[hash,active,ready])
  return {sections,active}
 }
 export default function WorkspaceNav({sections,active}){
