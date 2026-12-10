@@ -54,7 +54,6 @@ jobs:
           for migration in supabase/migrations/*.sql; do
             psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f "$migration"
           done
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f supabase/schema/06_admin_dashboard.sql
           for suite in authorization events participation completion dashboards; do
             psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f "tests/db/$suite.sql"
           done
