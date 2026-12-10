@@ -6,11 +6,12 @@ import { CompletionManager } from './Completion.jsx'
 import { Metrics } from './Dashboards.jsx'
 import { manilaInstant, displayManila } from './event-time.js'
 import { buildEventReadiness, readinessChecks } from './event-readiness.js'
+import { participantFields, participantInstructions } from './participant-arrangements.js'
 
 const fields = [
   ['title','Event title',3,150],['description','Description',10,2000],
   ['location','Public meeting location',3,250],['supplies','Supplies provided / what to bring',3,1500],
-  ['participant_instructions','Participant instructions',3,1500],['safety_plan','Public safety arrangements',10,800],
+  ['participant_instructions','Participant instructions',3,500],['safety_plan','Public safety arrangements',10,800],
   ['waste_handover_plan','Waste handover arrangements (or why not applicable)',3,1200]
 ]
 const columns='id,organization_id,creator_id,title,category,description,location,starts_at,ends_at,capacity,review_status,lifecycle_status'
@@ -57,6 +58,7 @@ export default function EventWorkspace({ organizations, memberships, user }) {
       if(!['individual','organization'].includes(selectedHost))throw new Error('Choose an event host.')
       if(selectedHost==='organization'&&!ids.includes(organizationId))throw new Error('Choose an approved organization that you manage.')
       const values=Object.fromEntries(fields.map(([key])=>[key,String(form.get(key)).trim()]))
+      values.participant_instructions=participantInstructions(form,values.participant_instructions)
       const readiness=buildEventReadiness({
         permissionConfirmed:form.has('permission'),
         checks:Object.fromEntries(readinessChecks.map(check=>[check.name,form.has(check.name)])),
@@ -84,6 +86,7 @@ export default function EventWorkspace({ organizations, memberships, user }) {
         {hostType==='organization'&&<label>Host organization<select name="org" required defaultValue=""><option value="" disabled>Choose an organization</option>{eligible.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
         <label>Activity type<select name="category">{categories.map(c=><option key={c}>{c}</option>)}</select></label>
         {fields.map(([key,label,min,max])=><label key={key}>{label}{key==='title'||key==='location'?<input name={key} minLength={min} maxLength={max} required/>:<textarea name={key} minLength={min} maxLength={max} required/>}</label>)}
+        <fieldset className="participant-arrangements"><legend>Participant arrangements</legend><p>These public details help volunteers decide whether and how to join. Offline registration is coordinated directly by the organizer, not automatically recorded by eClean.</p>{participantFields.map(([key,label,min,max,hint])=><label key={key}>{label}<textarea name={key} minLength={min} maxLength={max} placeholder={hint} required/></label>)}</fieldset>
         <div className="notice">
           <strong>Safety and waste-readiness checklist</strong>
           <p>These confirmations are saved with the event submission and shown to the administrator and volunteers. Never ask untrained volunteers to enter unsafe areas or handle hazardous waste.</p>
