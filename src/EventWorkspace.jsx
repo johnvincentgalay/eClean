@@ -69,7 +69,7 @@ export default function EventWorkspace({ organizations, memberships, user }) {
     <div className="panel-heading"><h2>Manage environmental events</h2><p>Create activities as an individual or on behalf of an approved organization, then manage participants and event reports.</p></div>
     {error&&<p className="work-message" role="alert">{error}</p>}{message&&<p className="work-message" role="status">{message}</p>}
     {eligible.map(org=><article className="work-card" key={org.id}><h3>{org.name} · Activity overview</h3><Metrics scope="organization" orgId={org.id} revision={revision}/></article>)}
-    {eligible.length>0&&<article className="work-card">
+    <article className="work-card">
       <h3>Submit a new event</h3><p>All submissions require administrator review. You can host an activity as an individual or through an approved organization. Enter public-facing details only; do not enter participant contacts or private information.</p>
       {!eligible.length&&<p className="notice">You can create an individual event now. To host under an organization, first register it and wait for administrator approval.</p>}
       <form onSubmit={create} className="work-form">
@@ -82,7 +82,7 @@ export default function EventWorkspace({ organizations, memberships, user }) {
         <label className="check-line"><input type="checkbox" name="permission" required/> Organizer confirms necessary site permissions and responsibility for safety, supplies and waste handover.</label>
         <button className="primary-btn" disabled={busy}>Submit event</button>
       </form>
-    </article>}
+    </article>
     {own.map(event=><article className="work-card" key={event.id}><h3>{event.title}</h3><p>{event.organization_id?'Organization-hosted event':'Individually hosted event'} · {displayManila(event.starts_at)} – {displayManila(event.ends_at)}</p><p>{event.location} · {event.review_status} · {event.lifecycle_status}</p>
       {event.lifecycle_status==='scheduled'&&<><details><summary>Reschedule (requires review again)</summary><form className="work-form" onSubmit={e=>reschedule(e,event)}><label>New start (Philippine time)<input type="datetime-local" name="start" required/></label><label>New end (Philippine time)<input type="datetime-local" name="end" required/></label><button className="primary-btn" disabled={busy}>Submit new schedule</button></form></details>
         <button className="secondary-btn" disabled={busy} onClick={()=>{if(window.confirm('Cancel this event? This cannot be undone.'))mutate(()=>supabase.from('events').update({lifecycle_status:'canceled'}).eq('id',event.id).select('id').single(),'Event canceled.')}}>Cancel event</button></>}
