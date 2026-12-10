@@ -56,8 +56,8 @@ export function buildEventReadiness({ permissionConfirmed, checks = {}, safetyPl
     .map(check => check.record)
     .join(' ')
 
-  const recordedSafety = safety + '\\n\\nOrganizer readiness confirmations: ' + safetyRecord
-  const recordedHandover = handover + '\\n\\nOrganizer confirmation: ' + handoverRecord
+  const recordedSafety = safety + '\n\nOrganizer readiness confirmations: ' + safetyRecord
+  const recordedHandover = handover + '\n\nOrganizer confirmation: ' + handoverRecord
 
   if (recordedSafety.length > 1500 || recordedHandover.length > 1500) {
     throw new Error('Shorten the safety or waste handover plan so the required confirmations can be saved.')
