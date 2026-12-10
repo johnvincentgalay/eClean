@@ -2,7 +2,7 @@ export const workspaceSections=[
  {id:'workspace-overview',label:'Overview',description:'Your participation at a glance'},
  {id:'profile-workspace',label:'Profile & organizations',description:'Manage your account and memberships'},
  {id:'participation',label:'My activities',description:'Registrations, updates and records'},
- {id:'event-workspace',label:'Manage events',description:'Organize activities and manage attendance'},
+ {id:'event-workspace',label:'Manage events',description:'Create individual or organization events'},
  {id:'admin-workspace',label:'Administration',description:'Review submissions and monitor activity'}
 ]
 export function availableSections({organizer=false,admin=false}={}){
