@@ -62,9 +62,10 @@ create policy staff_events on public.events for select to authenticated using (
 );
 
 drop policy submit_event on public.events;
+-- creator_id is not client-writable; its column default is auth.uid().
+-- NULL organization_id denotes an individual host; non-NULL requires an approved organization manager.
 create policy submit_event on public.events for insert to authenticated with check (
-  creator_id=(select auth.uid())
-  and (organization_id is null or public.can_manage_org(organization_id))
+  (organization_id is null or public.can_manage_org(organization_id))
   and review_status='pending'
   and lifecycle_status='scheduled'
   and starts_at>now()
