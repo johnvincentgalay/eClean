@@ -34,6 +34,11 @@ test('persists organizer safety and waste confirmations in the reviewed event fi
   assert.match(result.waste_handover_plan, /waste segregation and handover/i)
 })
 
+test('keeps the maximum safety-plan input within the database field limit after confirmations are appended', () => {
+  const result = buildEventReadiness({ ...base, safetyPlan: 'x'.repeat(800) })
+  assert.ok(result.safety_plan.length <= 1500)
+})
+
 test('rejects text that would exceed the database field limits after confirmations are appended', () => {
   assert.throws(
     () => buildEventReadiness({ ...base, safetyPlan: 'x'.repeat(1300) }),
