@@ -16,7 +16,7 @@ declare v_event public.events%rowtype;
 begin
  if auth.uid() is null then return false; end if;
  if p_name is null or p_name !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(before|after)$' then return false; end if;
- select * into v_event from public.events where id=split_part(p_name,'/',1)::uuid for update;
+ select * into v_event from public.events where id=split_part(p_name,'/',1)::uuid and public.can_manage_org(organization_id) for update;
  if not found or not public.can_manage_org(v_event.organization_id) then return false; end if;
  return v_event.review_status='approved' and v_event.lifecycle_status='scheduled' and v_event.ends_at<=now();
 end $$;
@@ -40,26 +40,35 @@ create policy eclean_evidence_read on storage.objects for select to authenticate
  )
 );
 
--- Finalization links the actual uploaded files, never untrusted client paths.
-create function eclean_private.complete_event_media(p_event uuid,p_summary text,p_consent boolean,p_issue_certificates boolean) returns void
+-- Both old and new clients link uploaded objects and require consent.
+create or replace function eclean_private.complete_event_options(p_event uuid,p_summary text,p_before text,p_after text,p_consent boolean,p_issue_certificates boolean) returns void
 language plpgsql security definer set search_path='' as $$
 declare v_event public.events%rowtype; v_before text; v_after text;
 begin
+ if p_issue_certificates is null then raise exception 'Choose whether to issue certificates'; end if;
  if auth.uid() is null then raise exception 'Sign in first' using errcode='42501'; end if;
  select * into v_event from public.events where id=p_event for update;
  if not found or not public.can_manage_org(v_event.organization_id) then raise exception 'Not authorized' using errcode='42501'; end if;
+ if v_event.lifecycle_status<>'scheduled' or v_event.review_status<>'approved' or v_event.ends_at>now() then raise exception 'Event is not ready for completion'; end if;
+ if exists(select 1 from public.event_registrations r where r.event_id=p_event and r.status='registered' and not exists(select 1 from public.attendance a where a.registration_id=r.id))
+ then raise exception 'Record attendance for all registered volunteers first'; end if;
  select name into v_before from storage.objects where bucket_id='eclean-event-evidence' and name=p_event::text||'/before';
  select name into v_after from storage.objects where bucket_id='eclean-event-evidence' and name=p_event::text||'/after';
  if (v_before is not null or v_after is not null) and p_consent is distinct from true then
   raise exception 'Confirm photo sharing consent before completion'; end if;
- perform eclean_private.complete_event_options(p_event,p_summary,null,null,p_consent,p_issue_certificates);
- update public.event_outcomes set before_photo_path=v_before,after_photo_path=v_after where event_id=p_event;
+ if (v_before is not null and nullif(trim(p_before),'') is not null) or (v_after is not null and nullif(trim(p_after),'') is not null) then
+  raise exception 'Remove the draft photo before using an external link'; end if;
+ insert into public.event_outcomes(event_id,summary,before_photo_url,after_photo_url,media_consent_confirmed,completed_by,before_photo_path,after_photo_path)
+ values(p_event,trim(p_summary),nullif(trim(p_before),''),nullif(trim(p_after),''),coalesce(p_consent,false),auth.uid(),v_before,v_after);
+ if p_issue_certificates then
+ insert into public.certificates(registration_id)
+ select r.id from public.event_registrations r join public.attendance a on a.registration_id=r.id where r.event_id=p_event and r.status='registered' and a.status='present';
+ end if;
+ update public.events set lifecycle_status='completed' where id=p_event;
 end $$;
-revoke all on function eclean_private.complete_event_media(uuid,text,boolean,boolean) from public,anon,authenticated;
-grant execute on function eclean_private.complete_event_media(uuid,text,boolean,boolean) to authenticated;
 create function public.finalize_event_with_media(p_event uuid,p_summary text,p_consent boolean,p_issue_certificates boolean) returns void
 language sql security invoker set search_path='' as $$
- select eclean_private.complete_event_media(p_event,p_summary,p_consent,p_issue_certificates)
+ select eclean_private.complete_event_options(p_event,p_summary,null,null,p_consent,p_issue_certificates)
 $$;
 revoke all on function public.finalize_event_with_media(uuid,text,boolean,boolean) from public,anon,authenticated;
 grant execute on function public.finalize_event_with_media(uuid,text,boolean,boolean) to authenticated;
