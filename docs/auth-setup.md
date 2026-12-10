@@ -33,7 +33,7 @@ The event host is either the individual creator or the approved organization. In
 
 ## Administrator setup
 
-There is currently no row in `public.platform_admins`. A trusted database operator must promote a test account only after its identity has been confirmed. The operator should use the account's verified Auth user UUID and grant access through `public.platform_admins`; never implement administrator promotion in the client. The administrator account is required to approve organizations and events during the demonstration.
+QA Organizer 2 was assigned the platform administrator role on December 10, 2026, with the project owner's explicit approval. A trusted database operator must promote any additional test account only after its identity has been confirmed. Change any weak QA administrator password immediately. The operator should use the account's verified Auth user UUID and grant access through `public.platform_admins`; never implement administrator promotion in the client. The administrator account is required to approve organizations and events during the demonstration.
 
 ## Privacy and test data
 
