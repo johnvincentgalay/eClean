@@ -64,3 +64,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .member-row{display:grid;grid-template-columns:1.5fr 1fr auto;gap:10px;align-items:center;border-top:1px solid #d3dfd6;padding-top:12px}
 .member-row code,.account-id code{font-size:.8rem;overflow-wrap:anywhere}
 @media(max-width:720px){.work-grid,.member-row{grid-template-columns:1fr}.work-card{padding:16px}}
+
+.check-line{display:flex!important;align-items:flex-start;gap:10px!important;font-weight:600}
+.check-line input{width:18px;min-width:18px;height:18px;margin-top:3px;accent-color:#28684c}
+summary{cursor:pointer;font-weight:700;color:#22563b;padding-block:8px}
+details p{margin-block:6px}

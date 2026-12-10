@@ -1,7 +1,7 @@
 name: Frontend checks
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'milestone/**']
   push:
     branches: [main]
   workflow_dispatch:
@@ -54,3 +54,5 @@ jobs:
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/bootstrap.sql
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/01_auth_organizations.sql
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/authorization.sql
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/02_events.sql
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/events.sql
