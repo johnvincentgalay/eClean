@@ -76,7 +76,7 @@ function AttendanceForm({row,record,busy,save,max}){
  <button className="primary-btn" disabled={busy}>Save attendance</button></form>
 }
 
-export function VolunteerRecord({registration}){
+export function VolunteerRecord({registration,revision}){
  const [data,setData]=useState(null),[error,setError]=useState('')
  useEffect(()=>{
   let active=true
@@ -86,7 +86,7 @@ export function VolunteerRecord({registration}){
    supabase.from('event_outcomes').select('summary,before_photo_url,after_photo_url,completed_at').eq('event_id',registration.event_id).maybeSingle()
   ]).then(r=>{if(!active)return;const failed=r.find(x=>x.error);if(failed)setError(failed.error.message);else{setData({attendance:r[0].data,certificate:r[1].data,report:r[2].data});setError('')}})
   return()=>{active=false}
- },[registration.id,registration.events?.lifecycle_status])
+ },[registration.id,registration.events?.lifecycle_status,revision])
  if(error)return <p role="alert">{error}</p>
  if(!data)return null
  return <><p>{data.attendance?'Attendance: '+data.attendance.status+' · '+serviceTime(data.attendance.service_minutes):'Attendance not recorded yet.'}</p>
