@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 begin;
 create function public.test_event_insert_debug() returns trigger
-language plpgsql as $
+language plpgsql as $fn$
 begin
   raise notice 'individual event row: org=%, review=%, lifecycle=%, starts=%, creator=%',
     new.organization_id,new.review_status,new.lifecycle_status,new.starts_at,new.creator_id;
