@@ -3,6 +3,8 @@ import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
 import { categories } from './events.js'
 import { VolunteerRecord } from './Completion.jsx'
+import { suggestionDescription } from './suggestion-evidence.js'
+import SuggestionDetails from './SuggestionDetails.jsx'
 
 export function EventJoin({event}){
   const [session,setSession]=useState(null)
@@ -73,7 +75,7 @@ export default function Participation({user}){
  }
  function suggest(e){
   e.preventDefault();const f=new FormData(e.currentTarget)
-  mutate(()=>supabase.from('location_suggestions').insert({location:String(f.get('location')).trim(),category:f.get('category'),description:String(f.get('description')).trim()}).select('id').single(),'Location suggestion submitted for review.')
+  mutate(()=>supabase.from('location_suggestions').insert({location:String(f.get('location')).trim(),category:f.get('category'),description:suggestionDescription(f.get('description'),f.get('photo'),f.has('photo_consent'))}).select('id').single(),'Location suggestion submitted for review.')
  }
  return <section id="participation" aria-label="Volunteer participation">
   <div className="panel-heading"><h2>My environmental activities</h2><p>Review your registrations, organizer announcements, participation records and location suggestions.</p></div>
@@ -92,10 +94,10 @@ export default function Participation({user}){
   </article>)}
   <h3 className="work-heading">Suggest an environmental activity location</h3>
   <article className="work-card"><p>Suggest a public location for organizers to consider. This is not an official pollution report or a guarantee of cleanup. Do not share private addresses or approach unsafe waste.</p>
-  <form className="work-form" onSubmit={suggest}><label>Public location<input name="location" minLength={3} maxLength={250} required/></label><label>Activity type<select name="category">{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Why this location?<textarea name="description" minLength={10} maxLength={1500} required/></label><button className="primary-btn" disabled={busy}>Submit suggestion</button></form></article>
+  <form className="work-form" onSubmit={suggest}><label>Public location<input name="location" minLength={3} maxLength={250} required/></label><label>Activity type<select name="category">{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Why this location?<textarea name="description" minLength={10} maxLength={900} required/></label><label>Location photo link (optional)<input name="photo" type="url" maxLength={500} placeholder="https://…"/></label><p>Use only a shareable photo of a public site, without identifiable people, private details or sensitive location metadata. External links are not private storage.</p><label className="check-line"><input type="checkbox" name="photo_consent"/>I have permission to share this photo if a link is provided.</label><button className="primary-btn" disabled={busy}>Submit suggestion</button></form></article>
   <h3 className="work-heading">Community location suggestions</h3>
   {!data.suggestions.length&&<p>No suggestions available.</p>}
-  {data.suggestions.map(s=><article className="work-card" key={s.id}><h3>{s.location}</h3><p>{s.category} · {s.review_status}</p><p>{s.description}</p></article>)}
+  {data.suggestions.map(s=><article className="work-card" key={s.id}><h3>{s.location}</h3><p>{s.category} · {s.review_status}</p><SuggestionDetails description={s.description}/></article>)}
   </>}
  </section>
 }
