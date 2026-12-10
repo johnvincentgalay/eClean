@@ -113,7 +113,7 @@ function Workspace({ user }) {
     mutate(() => supabase.from('organization_members').delete().eq('organization_id',row.organization_id).eq('user_id',row.user_id).select('user_id').single(), 'Membership removed.')
   }
   const organizer=!!data?.orgs.some(o=>o.review_status==='approved'&&(o.created_by===user.id||data.members.some(m=>m.organization_id===o.id&&m.user_id===user.id&&m.role==='organizer')))
-  const {sections,active}=useWorkspaceNavigation(organizer,!!data?.admin)
+  const {sections,active}=useWorkspaceNavigation(organizer,!!data?.admin,!!data)
   if (!data) return <><p role="status">{error ? 'Workspace unavailable.' : 'Loading workspace…'}</p>{error && <p role="alert">{error}</p>}<button className="secondary-btn" onClick={() => setRevision(v => v+1)}>Retry</button></>
   const owned = data.orgs.filter(o => o.created_by === user.id)
   const joined = data.members.filter(m => m.user_id === user.id)
@@ -123,6 +123,7 @@ function Workspace({ user }) {
     <div className="workspace-layout">
       <WorkspaceNav sections={sections} active={active}/>
       <div className="workspace-content" id="workspace-panel">
+        <a className="workspace-return secondary-btn" href="#account">Back to workspace overview</a>
         <section id="workspace-overview" hidden={active!=='workspace-overview'} aria-label="Volunteer overview">
           <div className="panel-heading"><p className="eyebrow">YOUR OVERVIEW</p><h2>{data.profile?.display_name?'Welcome, '+data.profile.display_name:'Welcome to eClean'}</h2><p>Manage your environmental activities and see your confirmed participation.</p></div>
           {!data.profile&&<p className="notice">Complete your individual profile before registering for an event. <a href="#profile-workspace">Set up your profile</a></p>}
