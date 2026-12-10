@@ -27,4 +27,4 @@ Milestones 2–3 add individual accounts, organization review, scoped member man
 
 The dependency lockfile is committed. Use npm ci for reproducible installations. Never commit actual credentials, real participant information or a Supabase service-role key.
 
-Milestone 6 introduces a centralized administrator review workspace, review history, role-scoped dashboard totals and CSV summaries. The candidate schema `supabase/schema/06_admin_dashboard.sql` requires verification and a tracked hosted migration before deployment. See [hosted baseline](docs/hosted-baseline.md).
+Milestone 6 introduces a centralized administrator review workspace, review history, role-scoped dashboard totals and CSV summaries. The hosted dashboard migration is recorded in `supabase/migrations/20261210022040_eclean_06_admin_dashboard.sql`. See [hosted baseline](docs/hosted-baseline.md).
