@@ -2,16 +2,20 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
 import { attendanceCsv, safePhotoUrl, serviceTime } from './records.js'
+import { EvidenceSlot, PrivatePhoto } from './EventPhotos.jsx'
+import { evidenceBucket } from './event-media.js'
 
 export function PhotoLinks({report}){
- return <>{[['Before activity',report.before_photo_url],['After activity',report.after_photo_url]].map(([label,value])=>{
+ return <div className="evidence-grid">{[['Before activity',report.before_photo_url,report.before_photo_path],['After activity',report.after_photo_url,report.after_photo_path]].map(([label,value,path])=>{
+  if(path)return <PrivatePhoto key={label} path={path} label={label}/>
   const url=safePhotoUrl(value)
   return url?<p key={label}><a className="secondary-btn" href={url} target="_blank" rel="noopener noreferrer">{label} photo ↗</a></p>:null
- })}</>
+ })}</div>
 }
 
 export function CompletionManager({event}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0)
+ const [consent,setConsent]=useState(false),[photos,setPhotos]=useState([]),[mediaReady,setMediaReady]=useState(false),[mediaError,setMediaError]=useState('')
  const editable=event.review_status==='approved'&&event.lifecycle_status==='scheduled'&&new Date(event.ends_at)<=new Date()
  useEffect(()=>{
   let active=true
@@ -19,29 +23,43 @@ export function CompletionManager({event}){
    const r=await supabase.from('event_registrations').select('id,volunteer_name,status').eq('event_id',event.id).order('volunteer_name')
    if(r.error){if(active)setError(r.error.message);return}
    const attendance=r.data.length?await supabase.from('attendance').select('registration_id,status,service_minutes').in('registration_id',r.data.map(x=>x.id)):{data:[]}
-   const report=await supabase.from('event_outcomes').select('summary,before_photo_url,after_photo_url,completed_at').eq('event_id',event.id).maybeSingle()
+   const report=await supabase.from('event_outcomes').select('summary,before_photo_url,after_photo_url,before_photo_path,after_photo_path,completed_at').eq('event_id',event.id).maybeSingle()
    if(!active)return
    if(attendance.error||report.error)setError((attendance.error||report.error).message)
-   else{setData({rows:r.data,attendance:attendance.data,report:report.data});setError('')}
+   else{setData({rows:r.data,attendance:attendance.data,report:report.data})}
   }
-  load();return()=>{active=false}
- },[event.id,event.lifecycle_status,revision])
+  setMediaReady(false)
+  load()
+  if(editable)supabase.storage.from(evidenceBucket).list(event.id,{limit:10}).then(result=>{
+   if(!active)return
+   if(result.error){setMediaError(result.error.message);setMediaReady(false)}
+   else{setPhotos(result.data.filter(p=>['before','after'].includes(p.name)).map(p=>p.name));setMediaError('');setMediaReady(true)}
+  }).catch(err=>{if(active){setMediaError(err.message||'Unable to load photos.');setMediaReady(false)}})
+  return()=>{active=false}
+ },[event.id,event.lifecycle_status,editable,revision])
  async function mutate(name,args,success){
   setBusy(true);setError('');setMessage('')
   try{const r=await supabase.rpc(name,args);if(r.error)throw r.error;setMessage(success);setRevision(n=>n+1);window.dispatchEvent(new Event('eclean-events-changed'));window.dispatchEvent(new Event('eclean-participation-changed'))}
   catch(e){setError(e.message||'Unable to save.')}finally{setBusy(false)}
+ }
+ async function mutatePhoto(operation,success){
+  setBusy(true);setError('');setMessage('')
+  try{const result=await operation();if(result.error)throw result.error;setMessage(success);return true}
+  catch(e){setError(e.message||'Unable to save photo.');return false}
+  finally{setMediaReady(false);setRevision(n=>n+1);setBusy(false)}
  }
  function save(e,row){
   e.preventDefault();const f=new FormData(e.currentTarget);const status=f.get('status')
   mutate('record_event_attendance',{p_registration:row.id,p_status:status,p_minutes:status==='absent'?0:f.get('minutes')===''?null:Number(f.get('minutes'))},'Attendance saved.')
  }
  function finalize(e){
-  e.preventDefault();const f=new FormData(e.currentTarget);const before=String(f.get('before')).trim(),after=String(f.get('after')).trim()
-  if((before&&!safePhotoUrl(before))||(after&&!safePhotoUrl(after))){setError('Use valid HTTPS photo links.');return}
-  if((before||after)&&!f.has('consent')){setError('Confirm media consent before submitting links.');return}
+  e.preventDefault();const f=new FormData(e.currentTarget)
+  if(!mediaReady){setError('Refresh photo records before finalizing.');return}
+  if(photos.length&&!consent){setError('Confirm photo sharing consent before completion.');return}
+  if(e.currentTarget.querySelector('input[type=file]')&&[...e.currentTarget.querySelectorAll('input[type=file]')].some(input=>input.files?.length)){setError('Upload or clear selected photos before completing the event.');return}
   const issue=f.has('certificates')
   if(window.confirm('Finalize this event? Attendance and the report will be locked. '+(issue?'Certificates will be issued to confirmed attendees.':'No certificates will be issued.')))
-   mutate('finalize_event_with_options',{p_event:event.id,p_summary:String(f.get('summary')).trim(),p_before:before,p_after:after,p_consent:f.has('consent'),p_issue_certificates:issue},issue?'Event completed. Certificates issued.':'Event completed without certificates.')
+   mutate('finalize_event_with_media',{p_event:event.id,p_summary:String(f.get('summary')).trim(),p_consent:consent,p_issue_certificates:issue},issue?'Event completed. Certificates issued.':'Event completed without certificates.')
  }
  function download(){
   const blob=new Blob(['\uFEFF',attendanceCsv(data.rows,data.attendance)],{type:'text/csv;charset=utf-8'})
@@ -49,7 +67,7 @@ export function CompletionManager({event}){
  }
  return <details><summary>Attendance and event completion</summary>
   {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
-  <button className="secondary-btn" onClick={()=>setRevision(n=>n+1)}>Refresh records</button>
+  <button className="secondary-btn" disabled={busy} onClick={()=>{setError('');setRevision(n=>n+1)}}>Refresh records</button>
   {!data?<p>Loading records…</p>:<>
    <p>{data.attendance.length} of {data.rows.filter(r=>r.status==='registered').length} registered volunteers recorded.</p>
    <button className="secondary-btn" onClick={download}>Download attendance CSV</button>
@@ -62,10 +80,16 @@ export function CompletionManager({event}){
    })}
    {data.report?<div className="work-card"><h3>Completed event report</h3><p>{data.report.summary}</p><p>Completed {displayManila(data.report.completed_at)}</p><PhotoLinks report={data.report}/></div>:editable&&<form className="work-form" onSubmit={finalize}>
     <h3>Finalize event</h3><label>Outcome report<textarea name="summary" minLength={10} maxLength={2000} required placeholder="Describe actual activities and results."/></label>
-    <label>Before photo link (optional)<input name="before" type="url" maxLength={2000}/></label><label>After photo link (optional)<input name="after" type="url" maxLength={2000}/></label>
-    <label className="check-line"><input type="checkbox" name="consent"/>I confirm permission to share the linked photographs with registered participants. Do not include sensitive information.</label>
+    <div className="evidence-section">
+     <h3>Activity documentation (optional)</h3>
+     <p>Upload one before and one after photo. JPEG, PNG or WebP, up to 5 MB each. Only organizers can view drafts; registered volunteers can view consented photos after completion.</p>
+     <label className="check-line"><input type="checkbox" name="consent" checked={consent} onChange={e=>setConsent(e.target.checked)} disabled={busy}/>I confirm permission to share the photos with registered participants. Avoid faces, private details and location metadata without consent.</label>
+     {mediaError&&<p role="alert">{mediaError} Refresh records to retry.</p>}
+     {!mediaReady&&!mediaError&&<p role="status">Loading photo records…</p>}
+     <div className="evidence-grid">{['before','after'].map(slot=><EvidenceSlot key={slot} eventId={event.id} slot={slot} uploaded={photos.includes(slot)} busy={busy||!mediaReady} consent={consent} onMutate={mutatePhoto}/>)}</div>
+    </div>
     <label className="check-line"><input type="checkbox" name="certificates"/>Issue participation certificates to volunteers marked present (optional).</label>
-    <button className="primary-btn" disabled={busy||data.rows.some(r=>r.status==='registered'&&!data.attendance.some(a=>a.registration_id===r.id))}>Complete event</button>
+    <button className="primary-btn" disabled={busy||!mediaReady||data.rows.some(r=>r.status==='registered'&&!data.attendance.some(a=>a.registration_id===r.id))}>Complete event</button>
    </form>}
   </>}
  </details>
@@ -85,7 +109,7 @@ export function VolunteerRecord({registration,revision}){
   Promise.all([
    supabase.from('attendance').select('status,service_minutes').eq('registration_id',registration.id).maybeSingle(),
    supabase.from('certificates').select('id,issued_at').eq('registration_id',registration.id).maybeSingle(),
-   supabase.from('event_outcomes').select('summary,before_photo_url,after_photo_url,completed_at').eq('event_id',registration.event_id).maybeSingle()
+   supabase.from('event_outcomes').select('summary,before_photo_url,after_photo_url,before_photo_path,after_photo_path,completed_at').eq('event_id',registration.event_id).maybeSingle()
   ]).then(r=>{if(!active)return;const failed=r.find(x=>x.error);if(failed)setError(failed.error.message);else{setData({attendance:r[0].data,certificate:r[1].data,report:r[2].data});setError('')}})
   return()=>{active=false}
  },[registration.id,registration.events?.lifecycle_status,revision])

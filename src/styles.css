@@ -244,3 +244,17 @@ input,select,textarea{border-color:#92b3a8;color:var(--ink)}
 @media(max-width:600px){.shell{width:calc(100% - 24px)}.site-header .nav{min-height:auto}.site-header nav{gap:3px}.site-header nav .nav-account{padding:6px 4px;border-radius:9px}.site-header nav .nav-account .ui-icon{display:none}.hero{margin-top:12px;padding:23px 18px;border-radius:16px;gap:24px}.hero h1{font-size:clamp(2.15rem,10vw,3.2rem)}.hero-principles{gap:12px}.hero-principles span{font-size:.78rem}.hero-panel{padding:14px}.hero-steps li{grid-template-columns:34px minmax(0,1fr);gap:10px}.step-icon{width:34px;height:34px}.step-number{display:none}.type-grid{gap:10px}.type-card{padding:14px;gap:8px}.type-card strong{font-size:.92rem}.type-description{font-size:.81rem}.directory-toolbar{padding:14px}.event-card,.work-card,.panel-heading{padding:16px}.organizer-checklist{padding:15px}.metric-card strong{font-size:1.3rem}.workspace-sidebar a small{display:none}}
 @media(max-width:360px){.type-grid{grid-template-columns:1fr}.hero-principles{display:grid}.workspace-sidebar{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+/* Private photo documentation */
+.evidence-section{border:1px solid var(--line);background:#f8fbf9;border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
+.evidence-section>p{font-size:.88rem;line-height:1.55}
+.evidence-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;min-width:0}
+.evidence-slot{background:white;border:1px solid var(--line);border-radius:11px;padding:14px;display:grid;align-content:start;gap:12px;min-width:0}
+.evidence-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--ink)}
+.evidence-heading .ui-icon{color:var(--green)}
+.evidence-heading .status-tag{margin-left:auto}
+.evidence-slot input[type=file]{font-size:.83rem;padding:8px;max-width:100%}
+.evidence-slot input::file-selector-button{font:inherit;padding:6px 8px;margin-right:8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)}
+.evidence-view{display:grid;gap:10px;min-width:0}
+.evidence-image{display:block;width:100%;max-height:360px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#f2f7f5}
+.evidence-filename{font-size:.8rem;overflow-wrap:anywhere}
