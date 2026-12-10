@@ -69,3 +69,5 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .check-line input{width:18px;min-width:18px;height:18px;margin-top:3px;accent-color:#28684c}
 summary{cursor:pointer;font-weight:700;color:#22563b;padding-block:8px}
 details p{margin-block:6px}
+
+.join-panel{display:grid;gap:8px;margin-top:8px}.join-panel a{text-align:center}.join-panel p{font-size:.85rem}.work-card details{border-top:1px solid #d3dfd6;padding-top:10px}.work-card details>p{overflow-wrap:anywhere}

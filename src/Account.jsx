@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import EventWorkspace from './EventWorkspace.jsx'
+import Participation from './Participation.jsx'
 
 export default function Account() {
   const [session, setSession] = useState(null)
@@ -134,6 +135,7 @@ function Workspace({ user }) {
     <h3 className="work-heading">Organizations you joined</h3>
     {!joined.length && <p>No memberships yet. You will not need to join an organization to register for its public events.</p>}
     {joined.map(m => <article className="work-card" key={m.organization_id}><h3>{data.orgs.find(o=>o.id===m.organization_id)?.name || 'Organization'}</h3><p>{m.role}</p><button className="secondary-btn" disabled={busy} onClick={() => removeMember(m)}>Leave organization</button></article>)}
+    <Participation user={user} admin={data.admin} />
     <EventWorkspace organizations={data.orgs} memberships={data.members} user={user} admin={data.admin} />
     {data.admin && <><h3 className="work-heading">Administrator · Organization review</h3>
       {!data.orgs.some(o => o.review_status === 'pending') && <p>No pending applications.</p>}
