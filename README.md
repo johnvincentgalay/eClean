@@ -8,7 +8,7 @@ eClean is a simple community platform for creating and joining cleanup drives an
 
 1. An individual creates an account, completes their profile and can submit an event as an individual host.
 2. An organization can register, add members after approval and submit events under its organization.
-3. An administrator reviews organizations and event submissions before they become public.
+3. Event hosts confirm required site permission, safe access, weather, supervision, protective equipment, hazardous-waste referral and waste handover arrangements. An administrator reviews organizations and event submissions before they become public.
 4. Volunteers browse approved events and register directly. Registration is confirmed automatically while capacity is available.
 5. Hosts view the participant list, publish announcements and manage event schedules.
 6. Hosts can record attendance and complete an activity report.
