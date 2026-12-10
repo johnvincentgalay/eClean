@@ -1,14 +1,17 @@
 # Authentication and development setup
 
-eClean uses a dedicated Supabase development project. The hosted project is separate from other applications and must remain a development environment for the prototype.
+eClean uses a dedicated Supabase development project. Keep this project separate from other applications and use fictional accounts while testing the prototype.
 
 ## Hosted database status
 
 - Project reference: `wxzftqbwjiwzeltgrkfk` (Singapore / `ap-southeast-1`).
-- The hosted database reports PostgreSQL 17 and is active.
-- Eight migrations are recorded through `eclean_08_private_media`.
-- PR #14 adds the repository copy of migration 8 and a candidate migration 9 for individual event hosts. Do not apply migration 9 until its isolated CI checks pass and the migration is reviewed.
+- Status at verification: `ACTIVE_HEALTHY`, PostgreSQL 17.12.
+- **Nine migrations are recorded as applied**, through `20261210074920_eclean_09_individual_event_hosts`.
+- Migration 8 provides private event-evidence storage; migration 9 enables individual event hosts while preserving organization-hosted events.
+- The hosted migration list was checked directly. Do not reapply any recorded migration.
 - Use the timestamped files in `supabase/migrations` as the source of truth. Do not apply the older `supabase/schema` drafts on top of the hosted database.
+
+The eClean Cloudflare Worker is present at `https://eclean.johnvincent-galay.workers.dev`. Cloudflare reports a successful Worker deployment; verify the site in a browser before presenting it as a tested live workflow.
 
 ## Local frontend setup
 
@@ -21,17 +24,19 @@ eClean uses a dedicated Supabase development project. The hosted project is sepa
 ## Roles and workflows
 
 - **Individual:** creates an account and profile; may submit an event as an individual host and may register for events.
-- **Organization owner:** registers an organization for administrator review. After approval, the owner can add consenting members and assign organizer roles.
+- **Organization owner:** registers any organization for administrator review. After approval, the owner can add consenting members and assign organizer roles.
 - **Organization organizer:** can create and manage events for an approved organization.
 - **Volunteer:** can register for any approved event without joining its organization. Registration is automatic while capacity remains.
-- **Administrator:** reviews organizations and events. There is deliberately no client-side admin promotion.
+- **Administrator:** reviews organizations and event submissions. There is deliberately no client-side admin promotion.
 
-The event host is either the individual creator or the approved organization. Individual events use a NULL `organization_id` and the authenticated `creator_id`; organization events retain their organization association. Event submissions remain pending until an administrator approves them.
+The event host is either the individual creator or the approved organization. Individual events use a NULL `organization_id` and the authenticated `creator_id`; organization events retain their organization association. All new event submissions remain pending until an administrator approves them.
 
-To designate a test administrator, a trusted database operator must insert the confirmed test account UUID into `public.platform_admins`. Do this only for a test account whose identity has been verified. Never promote an account from the client.
+## Administrator setup
+
+There is currently no row in `public.platform_admins`. A trusted database operator must promote a test account only after its identity has been confirmed. The operator should use the account's verified Auth user UUID and grant access through `public.platform_admins`; never implement administrator promotion in the client. The administrator account is required to approve organizations and events during the demonstration.
 
 ## Privacy and test data
 
 Use separate fictional accounts for the individual host, organization owner/organizer, volunteer and administrator. Do not enter real participant contacts, medical details, private addresses or consent forms. Never use a service-role key in the browser. Before any real deployment, review recovery, privacy, access controls and data retention.
 
-Private event evidence is stored in a private bucket. The isolated database suite checks its metadata policies; authenticated upload, download and removal still require browser/API verification before relying on the feature.
+Private event-evidence storage and its database policies are installed. The current core prototype does not depend on the optional direct-upload photo workflow; authenticated upload, download and removal still need separate browser/API verification before relying on them.
