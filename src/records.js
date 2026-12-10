@@ -14,4 +14,4 @@ export function safePhotoUrl(value) {
  if(!value)return null
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}
 }
-export function serviceTime(minutes) {return Math.floor(minutes/60)+'h '+(minutes%60)+'m'}
+export function serviceTime(minutes) {return minutes==null?'Service time not recorded':Math.floor(minutes/60)+'h '+(minutes%60)+'m'}
