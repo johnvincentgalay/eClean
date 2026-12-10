@@ -58,7 +58,9 @@ create policy public_events on public.events for select to anon,authenticated us
 
 drop policy staff_events on public.events;
 create policy staff_events on public.events for select to authenticated using (
-  eclean_private.can_manage_event(id) or public.is_eclean_admin()
+  (organization_id is null and creator_id=(select auth.uid()))
+  or eclean_private.can_manage_event(id)
+  or public.is_eclean_admin()
 );
 
 drop policy submit_event on public.events;
