@@ -11,12 +11,13 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
 select auth.uid() as auth_uid,current_setting('request.jwt.claim.sub',true) as jwt_sub,
        null::uuid is null as org_null_check,
+       (null::uuid is null or public.can_manage_org(null::uuid)) as org_host_check,
        (now()+interval '10 days')>now() as future_check,
        (select is_nullable from information_schema.columns where table_schema='public' and table_name='events' and column_name='organization_id') as org_nullable,
        (select column_default from information_schema.columns where table_schema='public' and table_name='events' and column_name='review_status') as review_default,
        (select column_default from information_schema.columns where table_schema='public' and table_name='events' and column_name='lifecycle_status') as lifecycle_default,
        has_column_privilege('authenticated','public.events','creator_id','INSERT') as creator_insertable,
-       (select with_check from pg_policies where schemaname='public' and tablename='events' and policyname='submit_event') as submit_policy;
+       (select jsonb_agg(jsonb_build_object('name',policyname,'permissive',permissive,'command',cmd,'check',with_check)) from pg_policies where schemaname='public' and tablename='events') as all_event_policies;
 insert into public.events(organization_id,category,title,description,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan)
 values(
  null,'Cleanup drive','Individual coastal cleanup',
