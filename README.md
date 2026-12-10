@@ -17,8 +17,9 @@ Open the local URL printed by Vite. Run `npm test` for the example filtering tes
 
 ## Current status
 
-Milestones 2–3 add individual accounts, organization review, scoped member management, event submission, event review, public event browsing, rescheduling and cancellation. These require a dedicated development Supabase project and the reviewed schema drafts. Without configuration the site displays clearly marked fictional examples. Milestone 4 adds individual event registration, capacity enforcement, withdrawal, participant lists, in-app announcements, schedule history and moderated location suggestions. Attendance and deployment are not implemented yet. Do not enter actual participant details.
+Milestones 2–3 add individual accounts, organization review, scoped member management, event submission, event review, public event browsing, rescheduling and cancellation. These require a dedicated development Supabase project and the reviewed schema drafts. Without configuration the site displays clearly marked fictional examples. Milestone 4 adds individual event registration, capacity enforcement, withdrawal, participant lists, in-app announcements, schedule history and moderated location suggestions. Milestone 5 adds organizer attendance and confirmed service minutes, event completion reports, optional consented before/after photo links, printable participation certificates and CSV export. Hosted deployment and direct image upload remain pending. Do not enter actual participant details.
 
+- [Event completion](docs/completion.md)
 - [Volunteer participation](docs/participation.md)
 - [Authentication setup](docs/auth-setup.md)
 - [Database design](docs/database-design.md)
