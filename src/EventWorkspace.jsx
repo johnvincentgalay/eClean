@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import { categories } from './events.js'
 import { ParticipantManager } from './Participation.jsx'
+import { CompletionManager } from './Completion.jsx'
 import { manilaInstant, displayManila } from './event-time.js'
 
 const fields = [
@@ -19,6 +20,7 @@ export default function EventWorkspace({ organizations, memberships, user, admin
   const [revision,setRevision]=useState(0)
   const eligible=organizations.filter(o=>o.review_status==='approved' && (o.created_by===user.id || memberships.some(m=>m.organization_id===o.id && m.user_id===user.id && m.role==='organizer')))
   const ids=eligible.map(o=>o.id)
+  useEffect(()=>{const refresh=()=>setRevision(n=>n+1);window.addEventListener('eclean-events-changed',refresh);return()=>window.removeEventListener('eclean-events-changed',refresh)},[])
   useEffect(()=>{
     let active=true
     async function load(){
@@ -78,6 +80,7 @@ export default function EventWorkspace({ organizations, memberships, user, admin
       {event.lifecycle_status==='scheduled'&&<><details><summary>Reschedule (requires review again)</summary><form className="work-form" onSubmit={e=>reschedule(e,event)}><label>New start (Philippine time)<input type="datetime-local" name="start" required/></label><label>New end (Philippine time)<input type="datetime-local" name="end" required/></label><button className="primary-btn" disabled={busy}>Submit new schedule</button></form></details>
         <button className="secondary-btn" disabled={busy} onClick={()=>{if(window.confirm('Cancel this event? This cannot be undone.'))mutate(()=>supabase.from('events').update({lifecycle_status:'canceled'}).eq('id',event.id).select('id').single(),'Event canceled.')}}>Cancel event</button></>}
       <ParticipantManager event={event} />
+      <CompletionManager event={event} />
     </article>)}
     {admin&&<><h3 className="work-heading">Administrator · Event review</h3>{!pending.length&&<p>No pending events from other organizations.</p>}
       {pending.map(event=><ReviewCard key={event.id} event={event} busy={busy} review={status=>mutate(()=>supabase.from('events').update({review_status:status}).eq('id',event.id).eq('review_status','pending').select('id').single(),'Event review recorded.')}/>)}
