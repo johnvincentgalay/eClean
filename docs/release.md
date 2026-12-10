@@ -2,17 +2,21 @@
 
 ## Hosting
 
-Use the dedicated Cloudflare Pages project linked to johnvincentgalay/eClean. This is a public development preview, not an invitation to submit real participant data. Noindex headers discourage indexing but do not restrict access. Do not enable automatic production or preview deploys until release checks pass.
+Use the existing eClean Cloudflare Worker connected to johnvincentgalay/eClean. Do not create a duplicate Pages project. This is a development preview; noindex discourages indexing but does not restrict access. Do not submit real participant data until acceptance checks pass.
 
-Cloudflare build settings:
+Workers Builds settings (Settings > Build):
 - Production branch: main
 - Build command: npm ci && node scripts/check-release-config.mjs && npm run build
-- Output directory: dist
-- Node version: 22
+- Deploy command: npx wrangler deploy --name eclean --assets ./dist
+- Root directory: repository root
+- Preview builds: disabled during initial testing
+- NODE_VERSION: 22 (or a supported Node 22 LTS build image)
 - VITE_SUPABASE_URL: https://wxzftqbwjiwzeltgrkfk.supabase.co
-- VITE_SUPABASE_PUBLISHABLE_KEY: the active publishable key from that project's API Keys settings, beginning with sb_publishable_. Never use a database password, secret key or service-role JWT.
+- VITE_SUPABASE_PUBLISHABLE_KEY: the dedicated project's active sb_publishable_ key. Never use a database password, secret key or service-role JWT. These variables are build-time values, not Worker runtime bindings.
 
-The API attempt to create the Git-linked project returned Cloudflare error 8000011 (Pages Git installation). Authorize the repository in Cloudflare's GitHub import workflow; do not alter existing hosting projects. After authorization, configure these values, confirm the actual assigned URL and perform a manually approved build.
+The deploy command explicitly selects the compiled static assets directory instead of relying on automatic framework detection. Confirm the existing Worker's configuration and build log before changing commands. The repository uses hash navigation; no server-side routing or Worker handler is required. The generated dist/_headers file is supported by Workers Static Assets. Enable the existing workers.dev route in Settings > Domains & Routes for a test release if desired; verify the actual URL and response headers. Disable automatic builds until the release PR passes; enable a deliberate deployment only after settings are complete.
+
+The earlier Pages API creation failed with a Git installation error; the user subsequently created a Worker in another Cloudflare account. The current ChatGPT Cloudflare connection cannot access that account, so these settings have not been applied remotely. The screenshot identifies eclean.johnvincent-galay.workers.dev as the intended URL; public availability is not verified.
 
 Before signup testing, configure Supabase Authentication URL Configuration to the actual HTTPS preview URL and only explicitly approved redirect URLs. Do not disable email verification merely to bypass a test issue. A real administrator is appointed only after a verified individual account exists; do not create default passwords or auto-promote a user.
 
