@@ -17,8 +17,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+        run: npm ci
       - run: npm test
       - run: npm run build
       - name: Preserve generated lockfile
@@ -58,3 +57,5 @@ jobs:
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/events.sql
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/03_participation.sql
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/participation.sql
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/04_completion.sql
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/completion.sql

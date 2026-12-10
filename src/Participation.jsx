@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
 import { categories } from './events.js'
+import { VolunteerRecord } from './Completion.jsx'
 
 export function EventJoin({event}){
   const [session,setSession]=useState(null)
@@ -83,6 +84,7 @@ export default function Participation({user,admin}){
   {data.registrations.map(r=><article className="work-card" key={r.id}><h3>{r.events?.title||'Event'}</h3><p>{r.status} · {r.events?.lifecycle_status} · {r.events?.review_status}</p>
   {r.events&&<><p>{r.events.location} · {displayManila(r.events.starts_at)}</p>{r.events.review_status!=='approved'&&<p>Schedule awaiting review or rejected. Do not attend until an approved schedule is confirmed.</p>}</>}
   {r.status==='registered'&&<>
+   <VolunteerRecord registration={r} revision={revision} />
    {data.updates.filter(u=>u.event_id===r.event_id).map(u=><p key={u.id}><strong>{u.update_type}:</strong> {displayManila(u.starts_at)} · Posted {displayManila(u.created_at)}</p>)}
    {data.announcements.filter(a=>a.event_id===r.event_id).map(a=><p key={a.id}><strong>Organizer update:</strong> {a.message} · {displayManila(a.created_at)}</p>)}
    {(new Date(r.events?.starts_at)>new Date()||r.events?.lifecycle_status==='canceled')&&<button className="secondary-btn" disabled={busy} onClick={()=>{if(window.confirm('Withdraw from this activity?'))mutate(()=>supabase.rpc('set_event_registration',{p_event:r.event_id,p_join:false}),'Registration withdrawn.')}}>Withdraw registration</button>}
