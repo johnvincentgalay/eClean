@@ -48,7 +48,7 @@ do $$ begin
  if (select count(*) from public.event_registrations)<>1 then raise exception 'host cannot see participant'; end if;
  if (select count(id) from public.location_suggestions)<>1 then raise exception 'approved suggestion not visible'; end if;
 end $$;
-insert into public.announcements(event_id,organization_id,message) values('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','Bring drinking water.');
+insert into public.announcements(event_id,message) values('22222222-2222-4222-8222-222222222222','Bring drinking water.');
 update public.events set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day',review_status='pending' where id='22222222-2222-4222-8222-222222222222';
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 do $$ begin
