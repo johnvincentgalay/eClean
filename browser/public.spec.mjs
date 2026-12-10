@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test'
+test('public directory search, categories and reset in demo mode',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ await page.goto('/')
+ await expect(page.getByRole('heading',{level:1})).toContainText('Cleaner communities')
+ await expect(page.getByLabel('Prototype notice')).toContainText('fictional')
+ await expect(page.locator('.event-card')).toHaveCount(3)
+ await page.getByLabel('Search activities').fill('coastal')
+ await expect(page.locator('.event-card')).toHaveCount(1)
+ await page.getByLabel('Activity type').selectOption('Tree planting')
+ await expect(page.locator('.event-card')).toHaveCount(0)
+ await expect(page.getByText('No activities found.')).toBeVisible()
+ await page.getByRole('button',{name:'Clear filters'}).click()
+ await expect(page.locator('.event-card')).toHaveCount(3)
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'My workspace'}).click()
+ await expect(page).toHaveURL(/#account$/)
+ await expect(page.getByRole('heading',{name:'Community workspace'})).toBeVisible()
+ expect(errors).toEqual([])
+})
+for(const width of [320,375,768,1024,1440]){
+ test('no horizontal page overflow at '+width+'px',async({page})=>{
+  await page.setViewportSize({width,height:900})
+  await page.goto('/')
+  await expect(page.locator('.event-card')).toHaveCount(3)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true)
+  await page.screenshot({path:'browser-results/public-'+width+'.png',fullPage:true})
+ })
+}
+test('keyboard skip link moves to main content',async({page})=>{
+ await page.goto('/')
+ await page.keyboard.press('Tab')
+ await expect(page.getByRole('link',{name:'Skip to content'})).toBeFocused()
+ await page.keyboard.press('Enter')
+ await expect(page).toHaveURL(/#main$/)
+})

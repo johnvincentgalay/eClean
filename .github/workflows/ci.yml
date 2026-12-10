@@ -57,3 +57,35 @@ jobs:
           for suite in authorization events participation completion dashboards; do
             psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f "tests/db/$suite.sql"
           done
+
+  browser-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Verify demo build and static security headers
+        run: |
+          npm run build
+          test -f dist/_headers
+          grep -F "frame-ancestors 'none'" dist/_headers
+      - name: Report dependency advisories
+        run: npm audit --json > dependency-audit.json
+        continue-on-error: true
+      - name: Install pinned browser test runner
+        run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config browser/playwright.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-verification
+          path: |
+            playwright-report/
+            browser-results/
+            test-results/
+            dependency-audit.json
+          retention-days: 7
