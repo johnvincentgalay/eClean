@@ -26,7 +26,7 @@ export function CompletionManager({event}){
    const report=await supabase.from('event_outcomes').select('summary,before_photo_url,after_photo_url,before_photo_path,after_photo_path,completed_at').eq('event_id',event.id).maybeSingle()
    if(!active)return
    if(attendance.error||report.error)setError((attendance.error||report.error).message)
-   else{setData({rows:r.data,attendance:attendance.data,report:report.data});setError('')}
+   else{setData({rows:r.data,attendance:attendance.data,report:report.data})}
   }
   setMediaReady(false)
   load()
@@ -67,7 +67,7 @@ export function CompletionManager({event}){
  }
  return <details><summary>Attendance and event completion</summary>
   {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
-  <button className="secondary-btn" onClick={()=>setRevision(n=>n+1)}>Refresh records</button>
+  <button className="secondary-btn" disabled={busy} onClick={()=>{setError('');setRevision(n=>n+1)}}>Refresh records</button>
   {!data?<p>Loading records…</p>:<>
    <p>{data.attendance.length} of {data.rows.filter(r=>r.status==='registered').length} registered volunteers recorded.</p>
    <button className="secondary-btn" onClick={download}>Download attendance CSV</button>
