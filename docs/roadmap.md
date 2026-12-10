@@ -8,8 +8,8 @@ Demonstrate a working cleanup-drive coordination system in which individuals or 
 
 1. **Individual account:** sign up, sign in and save a display name.
 2. **Organization:** register any organization; an administrator reviews it; an approved owner can add members and assign organizer roles.
-3. **Event creation:** an individual creates an event under their own account, or an approved organization owner/organizer creates one for that organization.
-4. **Event review:** every new event is submitted as pending. Only an administrator can approve or reject it.
+3. **Event creation:** an individual creates an event under their own account, or an approved organization owner/organizer creates one for that organization. The organizer confirms any required site-owner/barangay permission, safe site access, weather checks, supervision, appropriate protective equipment, hazardous-waste referral and waste segregation/handover arrangements.
+4. **Event review:** every new event is submitted as pending. The administrator can review the organizer's safety and waste-readiness confirmations alongside the event details. Only an administrator can approve or reject it.
 5. **Public discovery:** approved events appear in the public directory.
 6. **Volunteer registration:** a signed-in user registers directly for an approved event without joining its host organization. Registration is automatic while capacity remains; users can withdraw before the event starts.
 7. **Host management:** the event host sees the participant list and can publish in-app announcements, reschedule or cancel the event.
@@ -34,5 +34,5 @@ Demonstrate a working cleanup-drive coordination system in which individuals or 
 - Frontend tests and production build pass.
 - Database authorization tests cover both individual and organization hosts.
 - Hosted development migration history matches the repository.
-- Browser verification uses separate test accounts and confirms that pending events remain private, approved events are public, volunteers can register without membership, and hosts can see only their own participants.
+- Browser verification uses separate test accounts and confirms that pending events remain private, approved events are public, volunteers can register without membership, hosts can see only their own participants, and required organizer readiness confirmations are saved and displayed.
 - No real participant data or production secrets are used during prototype testing.
