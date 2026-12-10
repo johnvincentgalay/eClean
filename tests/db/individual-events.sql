@@ -1,5 +1,15 @@
 \set ON_ERROR_STOP on
 begin;
+create function public.test_event_insert_debug() returns trigger
+language plpgsql as $
+begin
+  raise notice 'individual event row: org=%, review=%, lifecycle=%, starts=%, creator=%',
+    new.organization_id,new.review_status,new.lifecycle_status,new.starts_at,new.creator_id;
+  return new;
+end
+$;
+create trigger test_event_insert_debug before insert on public.events
+for each row execute function public.test_event_insert_debug();
 insert into public.platform_admins values ('00000000-0000-4000-8000-000000000003');
 insert into public.profiles(id,display_name) values
 ('00000000-0000-4000-8000-000000000001','Individual Host'),
