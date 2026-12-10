@@ -35,7 +35,8 @@ values(
  now()+interval '10 days',now()+interval '10 days 2 hours',1,'Gloves and sacks',
  'Meet at the public meeting point.','true','Supervised safe site','Organizer will coordinate waste handover'
 )
-returning id as individual_event_id
+;
+select id as individual_event_id from public.events where title='Individual coastal cleanup'
 \gset
 select set_config('test.individual_event_id', :'individual_event_id', true);
 do $$ begin
