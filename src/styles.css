@@ -244,3 +244,9 @@ input,select,textarea{border-color:#92b3a8;color:var(--ink)}
 @media(max-width:600px){.shell{width:calc(100% - 24px)}.site-header .nav{min-height:auto}.site-header nav{gap:3px}.site-header nav .nav-account{padding:6px 4px;border-radius:9px}.site-header nav .nav-account .ui-icon{display:none}.hero{margin-top:12px;padding:23px 18px;border-radius:16px;gap:24px}.hero h1{font-size:clamp(2.15rem,10vw,3.2rem)}.hero-principles{gap:12px}.hero-principles span{font-size:.78rem}.hero-panel{padding:14px}.hero-steps li{grid-template-columns:34px minmax(0,1fr);gap:10px}.step-icon{width:34px;height:34px}.step-number{display:none}.type-grid{gap:10px}.type-card{padding:14px;gap:8px}.type-card strong{font-size:.92rem}.type-description{font-size:.81rem}.directory-toolbar{padding:14px}.event-card,.work-card,.panel-heading{padding:16px}.organizer-checklist{padding:15px}.metric-card strong{font-size:1.3rem}.workspace-sidebar a small{display:none}}
 @media(max-width:360px){.type-grid{grid-template-columns:1fr}.hero-principles{display:grid}.workspace-sidebar{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
+
+/* Paper-aligned event information */
+.participant-arrangements{min-width:0;margin:0;padding:16px;border:1px solid var(--line);border-radius:12px;display:grid;gap:12px;background:#f8fbf9}
+.participant-arrangements legend{font-weight:700;padding:0 6px;color:var(--ink)}
+.participant-arrangements p{font-size:.88rem;line-height:1.5}
+.event-instructions{white-space:pre-line;overflow-wrap:anywhere}

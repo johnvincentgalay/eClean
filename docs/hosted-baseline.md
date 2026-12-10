@@ -29,8 +29,7 @@ The migration list was read directly from Supabase on 2026-12-10. Migration 9 is
 ## Current application and account state
 
 - The public application tables inspected have row-level security enabled.
-- The database has no platform administrator row, no profile rows and no events at the time of verification. One organization record exists.
-- A verified test administrator must be provisioned before the full create → approve → publish → register workflow can be demonstrated.
+- Four QA profiles were provisioned. QA Organizer 2 was promoted to administrator with the owner's explicit approval. The existing organization is awaiting review; complete the actual create → approve → publish → register workflow in the browser.
 - Cloudflare has an `eclean` Worker with static assets and an enabled Workers subdomain: [eClean prototype](https://eclean.johnvincent-galay.workers.dev). The deployment record is successful; HTTP-level browser verification is still pending.
 
 ## Verification boundary
