@@ -33,3 +33,13 @@ test('keyboard skip link moves to main content',async({page})=>{
  await page.keyboard.press('Enter')
  await expect(page).toHaveURL(/#main$/)
 })
+
+test('activity shortcuts apply category and preserve reset',async({page})=>{
+ await page.goto('/')
+ await page.getByRole('button',{name:/Tree planting Help restore/}).click()
+ await expect(page.getByLabel('Activity type')).toHaveValue('Tree planting')
+ await expect(page.locator('.event-card')).toHaveCount(1)
+ await expect(page.getByRole('button',{name:/Tree planting Help restore/})).toHaveAttribute('aria-pressed','true')
+ await page.getByRole('button',{name:'Clear filters'}).click()
+ await expect(page.locator('.event-card')).toHaveCount(3)
+})
