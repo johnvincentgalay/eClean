@@ -8,29 +8,6 @@ on:
 permissions:
   contents: read
 jobs:
-  dependency-upgrade:
-    if: github.head_ref == 'fix/vite-security-release'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --save-dev --save-exact vite@8.4.2 --ignore-scripts
-      - run: npm audit --audit-level=high
-      - run: npm ci
-      - run: npm test && npm run build
-      - name: Export generated lockfile for review
-        run: node -e "const fs=require('fs');const s=fs.readFileSync('package-lock.json','utf8');for(let i=0;i<s.length;i+=3000)console.log('LOCK_CHUNK '+(i/3000)+' '+JSON.stringify(s.slice(i,i+3000)))"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vite-upgrade-lockfile
-          path: |
-            package.json
-            package-lock.json
-          retention-days: 7
-
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -41,6 +18,7 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
       - name: Preserve generated lockfile
