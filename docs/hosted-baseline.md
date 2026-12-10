@@ -1,9 +1,37 @@
 # Hosted development baseline
 
-The dedicated eClean Supabase project (reference wxzftqbwjiwzeltgrkfk, Singapore) was initialized on 2026-12-10 against main commit f804e9acb0309faa317137d211ac87462bc80cc6. It was empty before initialization. No other project was modified.
+## Project
 
-The timestamped migration files in supabase/migrations are copies of the exact hosted migration bodies; outer transaction wrappers from the four source drafts were removed because the hosted migration runner handles transactions. The fifth migration restricts execution of the automatic RLS helper, adds foreign-key indexes, and optimizes the event submission policy. The original schema drafts remain historical sources. For fresh environments use the timestamped migrations, not both sets. Do not reapply already recorded migrations. Keep automated database deployment disabled until the migration history is reconciled and verified.
+- Supabase project: `eClean`
+- Reference: `wxzftqbwjiwzeltgrkfk`
+- Region: Singapore (`ap-southeast-1`)
+- Status at last inspection: `ACTIVE_HEALTHY`
+- PostgreSQL: 17.12
 
-Verified: 12 public application tables with RLS enabled, four rollback-only hosted SQL regression suites (authorization, events, participation, completion), zero persistent test accounts/registrations/events/certificates, and no security advisor findings after hardening. Browser/API authentication, live frontend connection, concurrent requests and production deployment are not yet verified. No administrator account has been provisioned.
+This is the dedicated eClean development project. No other Supabase project was modified.
 
-For frontend development, copy .env.example to .env.local and use the dedicated project's API URL and publishable key. Never expose secret/service-role keys. The first platform administrator must be appointed only after a real account is created and its identity confirmed.
+## Hosted migration history
+
+The hosted project reports eight applied migrations:
+
+1. `20261210021103_eclean_01_auth_organizations`
+2. `20261210021105_eclean_02_events`
+3. `20261210021107_eclean_03_participation`
+4. `20261210021109_eclean_04_completion`
+5. `20261210021207_eclean_05_initial_security_indexes`
+6. `20261210022040_eclean_06_admin_dashboard`
+7. `20261210053756_eclean_07_optional_records`
+8. `20261210070311_eclean_08_private_media`
+
+PR #14 restores the exact eighth migration file to the main repository history and adds a candidate ninth migration for individual event hosts. Migration 9 has not yet been applied to the hosted project. Apply it only after isolated CI passes and the change is reviewed. Never reapply an already recorded migration.
+
+## Verification boundary
+
+- The project metadata and migration history were read directly from Supabase.
+- The existing database tables have row-level security enabled.
+- The isolated PostgreSQL CI suite is designed to cover authorization, event lifecycle, volunteer registration, completion, dashboards, optional records and private evidence metadata.
+- Isolated SQL tests do not prove live Auth/PostgREST behavior, simultaneous browser registrations, real Storage uploads/downloads or production deployment.
+- The private event evidence bucket is private. Its authenticated browser/API workflow remains a separate verification item.
+- The first platform administrator must be appointed only after a real test account is created and its identity is confirmed.
+
+For frontend development, copy `.env.example` to `.env.local` and use only the development project's API URL and publishable key. Never expose secret/service-role keys.
