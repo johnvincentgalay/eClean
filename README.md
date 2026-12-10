@@ -32,6 +32,7 @@ The main demonstration should focus on the three essential journeys: an individu
 
 Without Supabase configuration the public site displays clearly marked fictional examples. Do not enter real participant details during development. The private evidence workflow still needs separate authenticated browser/API verification.
 
+- [Research paper alignment](docs/paper-alignment.md)
 - [Volunteer participation](docs/participation.md)
 - [Event completion](docs/completion.md)
 - [Authentication and development setup](docs/auth-setup.md)
