@@ -6,8 +6,8 @@ Use the existing eClean Cloudflare Worker connected to johnvincentgalay/eClean. 
 
 Workers Builds settings (Settings > Build):
 - Production branch: main
-- Build command: npm ci && node scripts/check-release-config.mjs && npm run build
-- Deploy command: npx wrangler deploy --name eclean --assets ./dist
+- Build command: node scripts/check-release-config.mjs && npm run build
+- Deploy command: npx --yes wrangler@4.172.1 deploy --name eclean --assets ./dist --compatibility-date 2026-12-07
 - Root directory: repository root
 - Preview builds: disabled during initial testing
 - NODE_VERSION: 22 (or a supported Node 22 LTS build image)
@@ -16,7 +16,7 @@ Workers Builds settings (Settings > Build):
 
 The deploy command explicitly selects the compiled static assets directory instead of relying on automatic framework detection. Confirm the existing Worker's configuration and build log before changing commands. The repository uses hash navigation; no server-side routing or Worker handler is required. The generated dist/_headers file is supported by Workers Static Assets. Enable the existing workers.dev route in Settings > Domains & Routes for a test release if desired; verify the actual URL and response headers. Disable automatic builds until the release PR passes; enable a deliberate deployment only after settings are complete.
 
-The earlier Pages API creation failed with a Git installation error; the user subsequently created a Worker in another Cloudflare account. The current ChatGPT Cloudflare connection cannot access that account, so these settings have not been applied remotely. The screenshot identifies eclean.johnvincent-galay.workers.dev as the intended URL; public availability is not verified.
+The earlier Pages API creation failed with a Git installation error; the user subsequently created a Worker in another Cloudflare account. The correct Cloudflare account was subsequently connected, and the guarded build and compatibility-date deployment commands were applied on December 10, 2026. Verify the resulting deployment before release. The screenshot identifies eclean.johnvincent-galay.workers.dev as the intended URL; public availability is not verified.
 
 Before signup testing, configure Supabase Authentication URL Configuration to the actual HTTPS preview URL and only explicitly approved redirect URLs. Do not disable email verification merely to bypass a test issue. A real administrator is appointed only after a verified individual account exists; do not create default passwords or auto-promote a user.
 
