@@ -52,6 +52,12 @@ do $$ begin
   raise exception 'Consent bypassed';
  exception when others then if sqlerrm<>'Confirm photo sharing consent before completion' then raise; end if; end;
 end $$;
+do $$ begin
+ begin
+  perform public.finalize_event_with_options('22222222-2222-4222-8222-222222222222','Fictional cleanup report',null,null,false,false);
+  raise exception 'Legacy RPC bypassed consent';
+ exception when others then if sqlerrm<>'Confirm photo sharing consent before completion' then raise; end if; end;
+end $$;
 select public.finalize_event_with_media('22222222-2222-4222-8222-222222222222','Fictional cleanup report',true,false);
 do $$ begin
  if not exists(select 1 from public.event_outcomes where before_photo_path='22222222-2222-4222-8222-222222222222/before' and after_photo_path is null and media_consent_confirmed) then raise exception 'Media not linked'; end if;
