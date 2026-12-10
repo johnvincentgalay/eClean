@@ -26,7 +26,7 @@ Open the local URL printed by Vite. Run `npm test` for the frontend tests and `n
 
 ## Prototype status
 
-The dedicated eClean Supabase development project is active. Eight migrations are recorded there, including private event evidence storage. PR #14 adds individual event hosting and updates the database authorization rules; its migration is a candidate and must pass isolated CI before being applied to the hosted development project.
+The dedicated eClean Supabase development project is active with nine migrations recorded, including individual event hosting and private event evidence storage. PR #14 contains the matching application changes and passed isolated database authorization, frontend validation and browser smoke checks. The ninth migration has been applied to the development project.
 
 The main demonstration should focus on the three essential journeys: an individual or organization creates an event, an administrator approves it, and a volunteer registers. Attendance, completion records and private evidence are supporting features, not blockers for demonstrating event creation and participation.
 
