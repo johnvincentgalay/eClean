@@ -47,7 +47,7 @@ function AuthForm() {
   }
   return <div className="work-card auth-card">
     <h3>{signup ? 'Create an individual account' : 'Sign in'}</h3>
-    <p>Use an individual account to volunteer or register an organization.</p>
+    <p>Use an individual account to volunteer, host an event or register an organization.</p>
     <form onSubmit={submit} className="work-form">
       <label>Email<input name="email" type="email" autoComplete="email" required /></label>
       <label>Password<input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 8 : undefined} required /></label>
@@ -127,7 +127,7 @@ function Workspace({ user }) {
           <div className="panel-heading"><p className="eyebrow">YOUR OVERVIEW</p><h2>{data.profile?.display_name?'Welcome, '+data.profile.display_name:'Welcome to eClean'}</h2><p>Manage your environmental activities and see your confirmed participation.</p></div>
           {!data.profile&&<p className="notice">Complete your individual profile before registering for an event. <a href="#profile-workspace">Set up your profile</a></p>}
           <Metrics scope="volunteer" revision={revision}/>
-          <div className="quick-actions"><a className="primary-btn" href="#events">Find an activity</a><a className="secondary-btn" href="#participation">View my registrations</a><a className="secondary-btn" href="#profile-workspace">Manage organizations</a></div>
+          <div className="quick-actions"><a className="primary-btn" href="#events">Find an activity</a><a className="secondary-btn" href="#participation">View my registrations</a><a className="secondary-btn" href="#event-workspace">Create an event</a><a className="secondary-btn" href="#profile-workspace">Manage organizations</a></div>
         </section>
         <section hidden={active!=='profile-workspace'} aria-label="Profile and organizations">
         <div className="panel-heading"><h2>Profile &amp; organizations</h2><p>Manage your individual account and organization memberships.</p></div>
