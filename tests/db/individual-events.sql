@@ -9,22 +9,25 @@ insert into public.profiles(id,display_name) values
 -- An individual can submit an event without an organization.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
-insert into public.events(id,category,title,description,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan)
+insert into public.events(category,title,description,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan)
 values(
- '77777777-7777-4777-8777-777777777777','Cleanup drive','Individual coastal cleanup',
+ 'Cleanup drive','Individual coastal cleanup',
  'A fictional cleanup event submitted by an individual host.','Public meeting place',
  now()+interval '10 days',now()+interval '10 days 2 hours',1,'Gloves and sacks',
  'Meet at the public meeting point.','true','Supervised safe site','Organizer will coordinate waste handover'
-);
+)
+returning id as individual_event_id
+\gset
+select set_config('test.individual_event_id', :'individual_event_id', true);
 do $$ begin
- if (select organization_id from public.events where id='77777777-7777-4777-8777-777777777777') is not null then
+ if (select organization_id from public.events where id=current_setting('test.individual_event_id')::uuid) is not null then
    raise exception 'Individual event unexpectedly has an organization';
  end if;
- if (select creator_id from public.events where id='77777777-7777-4777-8777-777777777777')<>'00000000-0000-4000-8000-000000000001' then
+ if (select creator_id from public.events where id=current_setting('test.individual_event_id')::uuid)<>'00000000-0000-4000-8000-000000000001' then
    raise exception 'Individual creator was not recorded';
  end if;
  begin
-   update public.events set review_status='approved' where id='77777777-7777-4777-8777-777777777777';
+   update public.events set review_status='approved' where id=current_setting('test.individual_event_id')::uuid;
    raise exception 'Individual host approved their own event';
  exception when insufficient_privilege then null; end;
 end $$;
@@ -32,11 +35,11 @@ end $$;
 -- Pending events remain private to their creator and administrators.
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 do $$ begin
- if (select count(*) from public.events where id='77777777-7777-4777-8777-777777777777')<>0 then
+ if (select count(*) from public.events where id=current_setting('test.individual_event_id')::uuid)<>0 then
    raise exception 'Pending individual event leaked to another user';
  end if;
  begin
-   perform public.set_event_registration('77777777-7777-4777-8777-777777777777',true);
+   perform public.set_event_registration(current_setting('test.individual_event_id')::uuid,true);
    raise exception 'Volunteer registered for a pending event';
  exception when others then
    if sqlerrm<>'Event is not open for registration' then raise; end if;
@@ -45,11 +48,11 @@ end $$;
 
 -- Administrator approval publishes the individual event.
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
-update public.events set review_status='approved' where id='77777777-7777-4777-8777-777777777777';
+update public.events set review_status='approved' where id=current_setting('test.individual_event_id')::uuid;
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 do $$ begin
- if (select count(*) from public.events where id='77777777-7777-4777-8777-777777777777')<>1 then
+ if (select count(*) from public.events where id=current_setting('test.individual_event_id')::uuid)<>1 then
    raise exception 'Approved individual event is not public';
  end if;
 end $$;
@@ -57,16 +60,16 @@ end $$;
 -- A volunteer registers without joining an organization; capacity remains enforced.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
-select public.set_event_registration('77777777-7777-4777-8777-777777777777',true);
+select public.set_event_registration(current_setting('test.individual_event_id')::uuid,true);
 do $$ begin
- if (select count(*) from public.event_registrations where event_id='77777777-7777-4777-8777-777777777777' and status='registered')<>1 then
+ if (select count(*) from public.event_registrations where event_id=current_setting('test.individual_event_id')::uuid and status='registered')<>1 then
    raise exception 'Volunteer registration missing';
  end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
 do $$ begin
  begin
-   perform public.set_event_registration('77777777-7777-4777-8777-777777777777',true);
+   perform public.set_event_registration(current_setting('test.individual_event_id')::uuid,true);
    raise exception 'Event capacity was exceeded';
  exception when others then
    if sqlerrm<>'Event is full' then raise; end if;
@@ -76,26 +79,26 @@ end $$;
 -- The individual host can manage participants and post announcements.
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
 do $$ begin
- if (select count(*) from public.event_registrations where event_id='77777777-7777-4777-8777-777777777777')<>1 then
+ if (select count(*) from public.event_registrations where event_id=current_setting('test.individual_event_id')::uuid)<>1 then
    raise exception 'Individual host cannot see participants';
  end if;
 end $$;
 insert into public.announcements(event_id,message)
-values('77777777-7777-4777-8777-777777777777','Bring drinking water.');
+values(current_setting('test.individual_event_id')::uuid,'Bring drinking water.');
 do $$ begin
- if (select organization_id from public.announcements where event_id='77777777-7777-4777-8777-777777777777') is not null then
+ if (select organization_id from public.announcements where event_id=current_setting('test.individual_event_id')::uuid) is not null then
    raise exception 'Announcement host does not match individual event';
  end if;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
 do $$ begin
- if (select count(*) from public.announcements where event_id='77777777-7777-4777-8777-777777777777')<>1 then
+ if (select count(*) from public.announcements where event_id=current_setting('test.individual_event_id')::uuid)<>1 then
    raise exception 'Registered volunteer cannot read announcement';
  end if;
 end $$;
-select public.set_event_registration('77777777-7777-4777-8777-777777777777',false);
+select public.set_event_registration(current_setting('test.individual_event_id')::uuid,false);
 do $$ begin
- if (select count(*) from public.announcements where event_id='77777777-7777-4777-8777-777777777777')<>0 then
+ if (select count(*) from public.announcements where event_id=current_setting('test.individual_event_id')::uuid)<>0 then
    raise exception 'Withdrawn volunteer can still read announcements';
  end if;
 end $$;
@@ -104,16 +107,16 @@ end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
 update public.events
 set starts_at=starts_at+interval '1 day',ends_at=ends_at+interval '1 day',review_status='pending'
-where id='77777777-7777-4777-8777-777777777777';
+where id=current_setting('test.individual_event_id')::uuid;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
-update public.events set review_status='approved' where id='77777777-7777-4777-8777-777777777777';
+update public.events set review_status='approved' where id=current_setting('test.individual_event_id')::uuid;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
-update public.events set lifecycle_status='canceled' where id='77777777-7777-4777-8777-777777777777';
+update public.events set lifecycle_status='canceled' where id=current_setting('test.individual_event_id')::uuid;
 do $$ begin
- if (select count(*) from public.event_updates where event_id='77777777-7777-4777-8777-777777777777' and update_type='canceled')<>1 then
+ if (select count(*) from public.event_updates where event_id=current_setting('test.individual_event_id')::uuid and update_type='canceled')<>1 then
    raise exception 'Individual event cancellation was not recorded';
  end if;
- if (select count(*) from public.event_updates where event_id='77777777-7777-4777-8777-777777777777' and update_type='rescheduled')<>1 then
+ if (select count(*) from public.event_updates where event_id=current_setting('test.individual_event_id')::uuid and update_type='rescheduled')<>1 then
    raise exception 'Individual event reschedule was not recorded';
  end if;
 end $$;
