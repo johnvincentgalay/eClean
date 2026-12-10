@@ -13,7 +13,7 @@ const activityTypes=[
  {name:categories[2],icon:'recycle',description:'Support segregation and responsible recycling.'},
  {name:categories[3],icon:'leaf',description:'Take part in other environmental initiatives.'}
 ]
-const steps=[['calendar','Plan an activity','Organizations prepare an activity.'],['shield','Review & approval','Administrators review submissions.'],['users','Join and participate','Volunteers register for approved events.'],['file','Document results','Organizers record participation and outcomes.']]
+const steps=[['calendar','Plan an activity','Individuals and organizations create activities.'],['shield','Review & approval','Administrators review submissions.'],['users','Join and participate','Volunteers register for approved events.'],['file','Document results','Organizers record participation and outcomes.']]
 const activityIcon=name=>activityTypes.find(t=>t.name===name)?.icon||'leaf'
 
 export default function App() {
@@ -27,7 +27,7 @@ export default function App() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="site-header">
         <div className="shell nav"><a className="brand" href="#main" aria-label="eClean home"><span className="brand-mark"><Icon name="leaf" size={24}/></span><span className="brand-text">eClean<small>COMMUNITY IN ACTION</small></span></a>
-          <nav aria-label="Main navigation"><a href="#events">Explore events</a><a href="#organizers">For organizations</a><a className="nav-account" href="#account">My workspace <Icon name="arrow" size={17}/></a></nav>
+          <nav aria-label="Main navigation"><a href="#events">Explore events</a><a href="#organizers">For organizers</a><a className="nav-account" href="#account">My workspace <Icon name="arrow" size={17}/></a></nav>
         </div>
       </header>
       <main id="main" className="shell">
@@ -35,7 +35,7 @@ export default function App() {
           <div className="hero-copy">
             <p className="eyebrow">ILIGAN CITY · COMMUNITY ACTION</p>
             <h1>Small actions.<br/><span>Cleaner communities.</span></h1>
-            <p className="intro">Find environmental activities and connect with organizations making a difference in our community.</p>
+            <p className="intro">Find environmental activities created by individuals and organizations, then join the work happening in our community.</p>
             <div className="hero-actions"><a href="#events" className="cta">Explore activities <Icon name="arrow" size={19}/></a><a href="#account" className="hero-secondary">My workspace</a></div>
             <div className="hero-principles"><span><Icon name="users"/>Community-led</span><span><Icon name="shield"/>Reviewed activities</span><span><Icon name="leaf"/>Environmental action</span></div>
           </div>
