@@ -1,5 +1,6 @@
 import { useEffect,useState } from 'react'
 import Icon from './Icon.jsx'
+import SuggestionDetails from './SuggestionDetails.jsx'
 const metricIcons={organizations:'users',pending_organizations:'users',pending_events:'calendar',pending_suggestions:'pin',completed_events:'check',registered_participations:'users',confirmed_minutes:'clock',upcoming_events:'calendar',certificates:'award'}
 import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
@@ -71,7 +72,7 @@ export default function AdminDashboard({onReview}){
   </>:<>
   <p>Showing up to 100 pending submissions, oldest first. Review decisions are recorded in the audit history.</p>
   {!data[tab].length&&<p>No pending submissions.</p>}
-  {data[tab].map(item=><article className="work-card" key={item.id}><h3>{item.name||item.title||item.location}</h3><p>{item.description}</p>
+  {data[tab].map(item=><article className="work-card" key={item.id}><h3>{item.name||item.title||item.location}</h3>{tab==='suggestion'?<SuggestionDetails description={item.description}/>:<p>{item.description}</p>}
    {tab==='event'&&<><p><strong>Host:</strong> {item.organizations?.name||'Individual organizer'}</p><p>{item.category} · {item.location} · Capacity {item.capacity}</p><p>{displayManila(item.starts_at)} – {displayManila(item.ends_at)}</p>{[['Site permission',item.permission_confirmed?'Confirmed by organizer':'Not confirmed'],['Supplies',item.supplies],['Instructions',item.participant_instructions],['Safety',item.safety_plan],['Waste handover',item.waste_handover_plan]].map(([label,value])=><p key={label} className="event-instructions"><strong>{label}: </strong>{value}</p>)}<small>Administrator approval is not a site permit or safety certification.</small></>}
    {tab==='suggestion'&&<p>{item.category}</p>}
    <form className="work-form" onSubmit={e=>review(e,item)}><label>Review note (required for rejection)<textarea name="note" maxLength={1000} placeholder="Administrative reason; do not include sensitive information"/></label><div className="work-actions"><button className="primary-btn" type="submit" value="approved" disabled={busy}>Approve</button><button className="secondary-btn" type="submit" value="rejected" disabled={busy}>Reject</button></div></form>
