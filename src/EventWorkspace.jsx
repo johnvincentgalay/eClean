@@ -5,12 +5,13 @@ import { ParticipantManager } from './Participation.jsx'
 import { CompletionManager } from './Completion.jsx'
 import { Metrics } from './Dashboards.jsx'
 import { manilaInstant, displayManila } from './event-time.js'
+import { buildEventReadiness, readinessChecks } from './event-readiness.js'
 
 const fields = [
   ['title','Event title',3,150],['description','Description',10,2000],
   ['location','Public meeting location',3,250],['supplies','Supplies provided / what to bring',3,1500],
-  ['participant_instructions','Participant instructions',3,1500],['safety_plan','Public safety arrangements',10,1500],
-  ['waste_handover_plan','Waste handover arrangements (or why not applicable)',3,1500]
+  ['participant_instructions','Participant instructions',3,1500],['safety_plan','Public safety arrangements',10,1000],
+  ['waste_handover_plan','Waste handover arrangements (or why not applicable)',3,1200]
 ]
 const columns='id,organization_id,creator_id,title,category,description,location,starts_at,ends_at,capacity,review_status,lifecycle_status'
 export default function EventWorkspace({ organizations, memberships, user }) {
@@ -56,7 +57,13 @@ export default function EventWorkspace({ organizations, memberships, user }) {
       if(!['individual','organization'].includes(selectedHost))throw new Error('Choose an event host.')
       if(selectedHost==='organization'&&!ids.includes(organizationId))throw new Error('Choose an approved organization that you manage.')
       const values=Object.fromEntries(fields.map(([key])=>[key,String(form.get(key)).trim()]))
-      return supabase.from('events').insert({...values,organization_id:organizationId,category:form.get('category'),starts_at,ends_at,capacity:Number(form.get('capacity')),permission_confirmed:form.has('permission')}).select('id').single()
+      const readiness=buildEventReadiness({
+        permissionConfirmed:form.has('permission'),
+        checks:Object.fromEntries(readinessChecks.map(check=>[check.name,form.has(check.name)])),
+        safetyPlan:values.safety_plan,
+        wasteHandoverPlan:values.waste_handover_plan
+      })
+      return supabase.from('events').insert({...values,...readiness,organization_id:organizationId,category:form.get('category'),starts_at,ends_at,capacity:Number(form.get('capacity'))}).select('id').single()
     },'Event submitted for review.')
   }
   function reschedule(e,event){
@@ -77,9 +84,14 @@ export default function EventWorkspace({ organizations, memberships, user }) {
         {hostType==='organization'&&<label>Host organization<select name="org" required defaultValue=""><option value="" disabled>Choose an organization</option>{eligible.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
         <label>Activity type<select name="category">{categories.map(c=><option key={c}>{c}</option>)}</select></label>
         {fields.map(([key,label,min,max])=><label key={key}>{label}{key==='title'||key==='location'?<input name={key} minLength={min} maxLength={max} required/>:<textarea name={key} minLength={min} maxLength={max} required/>}</label>)}
+        <div className="notice">
+          <strong>Safety and waste-readiness checklist</strong>
+          <p>These confirmations are saved with the event submission and shown to the administrator and volunteers. Never ask untrained volunteers to enter unsafe areas or handle hazardous waste.</p>
+          {readinessChecks.map(check=><label className="check-line" key={check.name}><input type="checkbox" name={check.name} required/>{check.label}</label>)}
+        </div>
         <label>Start (Philippine time)<input name="start" type="datetime-local" required/></label><label>End (Philippine time)<input name="end" type="datetime-local" required/></label>
         <label>Volunteer capacity<input name="capacity" type="number" min="1" max="10000" required/></label>
-        <label className="check-line"><input type="checkbox" name="permission" required/> Organizer confirms necessary site permissions and responsibility for safety, supplies and waste handover.</label>
+        <label className="check-line"><input type="checkbox" name="permission" required/> I have obtained any site-owner or barangay permission required, or confirmed that no additional permission is required.</label>
         <button className="primary-btn" disabled={busy}>Submit event</button>
       </form>
     </article>
