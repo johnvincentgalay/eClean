@@ -51,11 +51,9 @@ jobs:
       - name: Verify authorization against isolated PostgreSQL
         run: |
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/bootstrap.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/01_auth_organizations.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/authorization.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/02_events.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/events.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/03_participation.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/participation.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f supabase/schema/04_completion.sql
-          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/completion.sql
+          for migration in supabase/migrations/*.sql; do
+            psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f "$migration"
+          done
+          for suite in authorization events participation completion; do
+            psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f "tests/db/$suite.sql"
+          done
