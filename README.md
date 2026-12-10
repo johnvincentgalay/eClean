@@ -9,7 +9,7 @@ eClean connects organizations conducting cleanup drives, tree planting, recyclin
 Install Node.js 22.12 or later (a supported LTS release is recommended).
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
@@ -17,9 +17,10 @@ Open the local URL printed by Vite. Run `npm test` for the example filtering tes
 
 ## Current status
 
-Milestone 1 is a frontend preview with fictional sample events, working search and category filters, responsive layout and a proposed database design. No authentication, live event registration, Supabase connection or deployed website exists yet. Do not enter actual participant details.
+Milestone 2 adds email/password account screens, profiles, organization review and organization-scoped member management. These require a dedicated development Supabase project and the reviewed schema draft. Events remain fictional examples; live event registration and deployment are not implemented yet. Do not enter actual participant details.
 
+- [Authentication setup](docs/auth-setup.md)
 - [Database design](docs/database-design.md)
 - [Development roadmap](docs/roadmap.md)
 
-The initial development environment could not reach the npm registry. A dependency lockfile must be generated and committed after a successful installation; until then builds are not fully reproducible. Never commit actual credentials, real participant information or a Supabase service-role key.
+The dependency lockfile is committed. Use npm ci for reproducible installations. Never commit actual credentials, real participant information or a Supabase service-role key.
