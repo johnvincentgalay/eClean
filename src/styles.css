@@ -298,3 +298,15 @@ input,select,textarea{border-color:#92b3a8;color:var(--ink)}
 .workspace-page .auth-card .primary-btn,.workspace-page .auth-card .secondary-btn{width:100%}
 @media(max-width:850px){.workspace-page .workspace-layout{gap:16px}.workspace-page .workspace-sidebar{position:static}.workspace-page .workspace-return{margin-bottom:12px}}
 @media(max-width:600px){.workspace-page{padding-block:16px}.workspace-page .workspace>.section-heading{padding-bottom:14px;margin-bottom:16px}.form-section{padding:12px}.form-fields{gap:14px}.form-two{grid-template-columns:1fr}.form-submit button{width:100%}.event-grid{grid-template-columns:1fr}.section-switch button{font-size:.9rem}.readiness-panel{padding:12px}.workspace-page .auth-card{padding:18px}}
+
+.record-status{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.participant-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:white}
+.participant-list:empty{display:none}
+.participant-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap}
+.participant-list li+li{border-top:1px solid #dce8e2}
+.participant-list strong{font-size:.9rem;overflow-wrap:anywhere}
+.review-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#f5f9f7}
+.review-facts dt{font-size:.78rem;font-weight:700;color:var(--muted)}
+.review-facts dd{margin:4px 0 0;font-size:.92rem;color:var(--ink);overflow-wrap:anywhere}
+.review-nav{border:1px solid var(--line);padding:10px;background:white;border-radius:12px}
+@media(max-width:600px){.review-facts{grid-template-columns:1fr}.review-nav button{flex:1 1 135px}}
