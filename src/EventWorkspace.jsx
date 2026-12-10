@@ -10,7 +10,7 @@ import { buildEventReadiness, readinessChecks } from './event-readiness.js'
 const fields = [
   ['title','Event title',3,150],['description','Description',10,2000],
   ['location','Public meeting location',3,250],['supplies','Supplies provided / what to bring',3,1500],
-  ['participant_instructions','Participant instructions',3,1500],['safety_plan','Public safety arrangements',10,1000],
+  ['participant_instructions','Participant instructions',3,1500],['safety_plan','Public safety arrangements',10,800],
   ['waste_handover_plan','Waste handover arrangements (or why not applicable)',3,1200]
 ]
 const columns='id,organization_id,creator_id,title,category,description,location,starts_at,ends_at,capacity,review_status,lifecycle_status'
