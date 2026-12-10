@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
 import { categories } from './events.js'
-import { CompletionManager, VolunteerRecord } from './Completion.jsx'
+import { VolunteerRecord } from './Completion.jsx'
 
 export function EventJoin({event}){
   const [session,setSession]=useState(null)
