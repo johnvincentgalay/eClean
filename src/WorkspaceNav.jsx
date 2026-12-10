@@ -10,6 +10,9 @@ export function useWorkspaceNavigation(organizer,admin){
   return()=>window.removeEventListener('hashchange',changed)
  },[])
  const active=resolveSection(hash,sections)
+ useEffect(()=>{
+  if(sections.some(s=>'#'+s.id===hash))document.getElementById('workspace-panel')?.scrollIntoView({block:'start'})
+ },[hash,active])
  return {sections,active}
 }
 export default function WorkspaceNav({sections,active}){
