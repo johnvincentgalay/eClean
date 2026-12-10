@@ -59,7 +59,7 @@ jobs:
           done
 
   browser-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -72,6 +72,9 @@ jobs:
           npm run build
           test -f dist/_headers
           grep -F "frame-ancestors 'none'" dist/_headers
+      - name: Report dependency advisories
+        run: npm audit --json > dependency-audit.json
+        continue-on-error: true
       - name: Install pinned browser test runner
         run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium
@@ -84,4 +87,5 @@ jobs:
             playwright-report/
             browser-results/
             test-results/
+            dependency-audit.json
           retention-days: 7
