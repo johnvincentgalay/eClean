@@ -3,6 +3,7 @@ import { supabase } from './supabase.js'
 import EventWorkspace from './EventWorkspace.jsx'
 import Participation from './Participation.jsx'
 import AdminDashboard, { Metrics } from './Dashboards.jsx'
+import WorkspaceNav, { useWorkspaceNavigation } from './WorkspaceNav.jsx'
 
 export default function Account() {
   const [session, setSession] = useState(null)
@@ -111,14 +112,25 @@ function Workspace({ user }) {
   function removeMember(row) {
     mutate(() => supabase.from('organization_members').delete().eq('organization_id',row.organization_id).eq('user_id',row.user_id).select('user_id').single(), 'Membership removed.')
   }
+  const organizer=!!data?.orgs.some(o=>o.review_status==='approved'&&(o.created_by===user.id||data.members.some(m=>m.organization_id===o.id&&m.user_id===user.id&&m.role==='organizer')))
+  const {sections,active}=useWorkspaceNavigation(organizer,!!data?.admin)
   if (!data) return <><p role="status">{error ? 'Workspace unavailable.' : 'Loading workspace…'}</p>{error && <p role="alert">{error}</p>}<button className="secondary-btn" onClick={() => setRevision(v => v+1)}>Retry</button></>
   const owned = data.orgs.filter(o => o.created_by === user.id)
   const joined = data.members.filter(m => m.user_id === user.id)
   return <>
     {error && <p role="alert" className="work-message">{error}</p>}
     {message && <p role="status" className="work-message">{message}</p>}
-    <nav className="workspace-nav" aria-label="Workspace navigation"><a className="secondary-btn" href="#profile-workspace">Profile and organizations</a><a className="secondary-btn" href="#participation">My activities</a>{(owned.some(o=>o.review_status==="approved")||joined.some(m=>m.role==="organizer"))&&<a className="secondary-btn" href="#event-workspace">Manage events</a>}{data.admin&&<a className="secondary-btn" href="#admin-workspace">Administration</a>}</nav>
-    <section aria-label="Volunteer overview"><h3 className="work-heading">My participation overview</h3><Metrics scope="volunteer" revision={revision}/></section>
+    <div className="workspace-layout">
+      <WorkspaceNav sections={sections} active={active}/>
+      <div className="workspace-content" id="workspace-panel">
+        <section id="workspace-overview" hidden={active!=='workspace-overview'} aria-label="Volunteer overview">
+          <div className="panel-heading"><p className="eyebrow">YOUR OVERVIEW</p><h2>{data.profile?.display_name?'Welcome, '+data.profile.display_name:'Welcome to eClean'}</h2><p>Manage your environmental activities and see your confirmed participation.</p></div>
+          {!data.profile&&<p className="notice">Complete your individual profile before registering for an event. <a href="#profile-workspace">Set up your profile</a></p>}
+          <Metrics scope="volunteer" revision={revision}/>
+          <div className="quick-actions"><a className="primary-btn" href="#events">Find an activity</a><a className="secondary-btn" href="#participation">View my registrations</a><a className="secondary-btn" href="#profile-workspace">Manage organizations</a></div>
+        </section>
+        <section hidden={active!=='profile-workspace'} aria-label="Profile and organizations">
+        <div className="panel-heading"><h2>Profile &amp; organizations</h2><p>Manage your individual account and organization memberships.</p></div>
     <div id="profile-workspace" className="work-grid">
       <article className="work-card"><h3>Individual profile</h3><p>Signed in as {user.email}</p><p className="account-id">Account ID: <code>{user.id}</code></p><p>Share this ID only with an organization you agree to join.</p>
         <form className="work-form" onSubmit={profileSubmit}><label>Display name<input name="name" defaultValue={data.profile?.display_name || ''} minLength={2} maxLength={100} required /></label><button className="primary-btn" disabled={busy}>Save profile</button></form>
@@ -138,8 +150,11 @@ function Workspace({ user }) {
     <h3 className="work-heading">Organizations you joined</h3>
     {!joined.length && <p>No memberships yet. You will not need to join an organization to register for its public events.</p>}
     {joined.map(m => <article className="work-card" key={m.organization_id}><h3>{data.orgs.find(o=>o.id===m.organization_id)?.name || 'Organization'}</h3><p>{m.role}</p><button className="secondary-btn" disabled={busy} onClick={() => removeMember(m)}>Leave organization</button></article>)}
-    <Participation user={user} admin={false} />
-    <EventWorkspace organizations={data.orgs} memberships={data.members} user={user} />
-    {data.admin && <AdminDashboard onReview={()=>setRevision(v=>v+1)} /> }
+        </section>
+        {active==='participation'&&<Participation user={user}/>}
+        {active==='event-workspace'&&organizer&&<EventWorkspace organizations={data.orgs} memberships={data.members} user={user}/>}
+        {active==='admin-workspace'&&data.admin&&<AdminDashboard onReview={()=>setRevision(v=>v+1)}/>}
+      </div>
+    </div>
   </>
 }
