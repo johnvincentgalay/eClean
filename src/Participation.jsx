@@ -76,11 +76,11 @@ export default function Participation({user}){
   mutate(()=>supabase.from('location_suggestions').insert({location:String(f.get('location')).trim(),category:f.get('category'),description:String(f.get('description')).trim()}).select('id').single(),'Location suggestion submitted for review.')
  }
  return <section id="participation" aria-label="Volunteer participation">
-  <h3 className="work-heading">My environmental activities</h3>
+  <div className="panel-heading"><h2>My environmental activities</h2><p>Review your registrations, organizer announcements, participation records and location suggestions.</p></div>
   {error&&<p role="alert" className="work-message">{error}</p>}{message&&<p role="status" className="work-message">{message}</p>}
   <button className="secondary-btn" onClick={()=>setRevision(n=>n+1)}>Refresh activities and updates</button>
   {!data?<p role="status">Loading participation…</p>:<>
-  {!data.registrations.length&&<p>No registrations yet. Explore approved events above.</p>}
+  {!data.registrations.length&&<div className="empty"><h3>No registrations yet</h3><p>Find an approved event to start volunteering.</p><a className="primary-btn" href="#events">Explore activities</a></div>}
   {data.registrations.map(r=><article className="work-card" key={r.id}><h3>{r.events?.title||'Event'}</h3><p>{r.status} · {r.events?.lifecycle_status} · {r.events?.review_status}</p>
   {r.events&&<><p>{r.events.location} · {displayManila(r.events.starts_at)}</p>{r.events.review_status!=='approved'&&<p>Schedule awaiting review or rejected. Do not attend until an approved schedule is confirmed.</p>}</>}
   {r.status==='registered'&&<>

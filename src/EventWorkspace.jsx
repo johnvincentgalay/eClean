@@ -62,7 +62,7 @@ export default function EventWorkspace({ organizations, memberships, user }) {
   const own=events.filter(e=>ids.includes(e.organization_id))
   if(!eligible.length)return null
   return <section id="event-workspace" aria-label="Event management">
-    <h3 className="work-heading">Environmental event management</h3>
+    <div className="panel-heading"><h2>Manage environmental events</h2><p>Plan activities, manage participants and complete event reports for your organizations.</p></div>
     {error&&<p className="work-message" role="alert">{error}</p>}{message&&<p className="work-message" role="status">{message}</p>}
     {eligible.map(org=><article className="work-card" key={org.id}><h3>{org.name} · Activity overview</h3><Metrics scope="organization" orgId={org.id} revision={revision}/></article>)}
     {eligible.length>0&&<article className="work-card">

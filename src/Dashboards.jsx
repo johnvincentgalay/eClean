@@ -58,11 +58,11 @@ export default function AdminDashboard({onReview}){
    window.dispatchEvent(new Event('eclean-events-changed'));window.dispatchEvent(new Event('eclean-participation-changed'))
   }catch(err){setError(err.message||'Review failed.')}finally{setBusy(false)}
  }
- return <section id="admin-workspace" aria-label="Administrator dashboard"><h3 className="work-heading">Administrator dashboard</h3>
+ return <section id="admin-workspace" aria-label="Administrator dashboard"><div className="panel-heading"><h2>Administrator dashboard</h2><p>Review submissions and monitor environmental activity across the platform.</p></div>
   <Metrics scope="admin" revision={revision}/>
-  <div className="workspace-nav">{[['organization','Organizations'],['event','Events'],['suggestion','Location suggestions'],['history','Review history']].map(([value,label])=><button key={value} aria-pressed={tab===value} className={tab===value?'primary-btn':'secondary-btn'} onClick={()=>setTab(value)}>{label}</button>)}<button className="secondary-btn" onClick={()=>setRevision(v=>v+1)}>Refresh</button></div>
+  <div className="workspace-nav">{[['organization','Organizations'],['event','Events'],['suggestion','Location suggestions'],['history','Review history']].map(([value,label])=><button key={value} aria-pressed={tab===value} className={tab===value?'primary-btn':'secondary-btn'} onClick={()=>setTab(value)}>{label}{value!=='history'&&data?' ('+data[value].length+(data[value].length===100?'+':'')+')':''}</button>)}<button className="secondary-btn" onClick={()=>setRevision(v=>v+1)}>Refresh</button></div>
   {error&&<p className="work-message" role="alert">{error}</p>}{message&&<p className="work-message" role="status">{message}</p>}
-  {!data?<p>Loading review workspace…</p>:tab==='history'?<>
+  {!data?<p className="empty" role="status">{error?'Review workspace unavailable. Use Refresh to retry.':'Loading review workspace…'}</p>:tab==='history'?<>
   {!data.history.length&&<p>No recorded decisions on this page.</p>}
   {data.history.map(h=><article className="work-card" key={h.id}><h3>{h.target_label}</h3><p>{h.target_type} · {h.decision} · {displayManila(h.created_at)}</p><p>{h.note||'No note recorded'}</p><small>Reviewer ID: {h.reviewer_id}</small></article>)}
   <div className="work-actions"><button className="secondary-btn" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page+1}</span><button className="secondary-btn" disabled={data.history.length<25} onClick={()=>setPage(p=>p+1)}>Next</button></div>
