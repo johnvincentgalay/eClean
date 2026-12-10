@@ -1,19 +1,37 @@
-# Authentication and organizations — development setup
+# Authentication and development setup
 
-This branch contains a schema draft and UI; no hosted project has been created or changed.
+eClean uses a dedicated Supabase development project. The hosted project is separate from other applications and must remain a development environment for the prototype.
 
-1. Use a dedicated eClean Supabase development project (not a project for another application). Configure email/password authentication, email confirmation and allowed redirect URLs for the local development site.
-2. On an isolated development database, review and run the SQL in `supabase/schema/01_auth_organizations.sql`. It expects a fresh schema. Before release, generate a proper CLI migration, run Supabase advisors and test against the real Auth/Data API.
-3. Copy `.env.example` to `.env.local` and enter the development project's URL and publishable key. Never place a secret or service-role key in a Vite environment variable.
-4. Run npm install, npm test, npm run build and npm run dev. Verify sign-up, confirmation, sign-in, sign-out and profile creation with fictional accounts.
-5. To designate a test administrator, a trusted database operator can insert that confirmed test account UUID into public.platform_admins. There is deliberately no client-side admin promotion.
-6. Sign in as an ordinary user, submit an organization, then sign in as the test admin and approve it. Sign in as its owner, add a consenting test user by their shared account ID, change the role, remove or leave membership. Check that unrelated users cannot read membership or alter approval.
-7. Do not use actual participant records until security, privacy, recovery and production configuration have been reviewed.
+## Hosted database status
 
-Owner = organization creator. Added memberships are scoped to a single organization. Direct addition requires the recipient to share their ID and agree outside the system; a formal invitation workflow can be considered later. Rejected organizations are not public; resubmission and review notes/history are deferred. No event registrations or attendance are implemented here.
+- Project reference: `wxzftqbwjiwzeltgrkfk` (Singapore / `ap-southeast-1`).
+- The hosted database reports PostgreSQL 17 and is active.
+- Eight migrations are recorded through `eclean_08_private_media`.
+- PR #14 adds the repository copy of migration 8 and a candidate migration 9 for individual event hosts. Do not apply migration 9 until its isolated CI checks pass and the migration is reviewed.
+- Use the timestamped files in `supabase/migrations` as the source of truth. Do not apply the older `supabase/schema` drafts on top of the hosted database.
 
-For milestone 3, apply the reviewed `supabase/schema/02_events.sql` draft after the first schema on an isolated database. The event workspace uses organization owners and organizer memberships, and independent administrator review. Event schedules are entered in Philippine time. Safety, instructions and handover text are public-facing after approval. Do not enter private details. Cancellation remains public for approved events; changes to an upcoming schedule return it to pending review. Participant registration, notifications and schedule history are deferred to milestone 4; outcome and attendance management follow in milestone 5. No hosted migration has been applied.
+## Local frontend setup
 
-Milestone 4 adds `supabase/schema/03_participation.sql`; see [participation setup](participation.md). The earlier deferral of registration, schedule history and in-app announcements is superseded by this milestone. External notifications remain deferred.
+1. Copy `.env.example` to `.env.local`.
+2. Add the development project's API URL and publishable key.
+3. Never place a secret or service-role key in a Vite environment variable or commit it to GitHub.
+4. Run `npm ci`, `npm test`, `npm run build` and `npm run dev`.
+5. Verify sign-up, email confirmation, sign-in, sign-out and profile creation with fictional accounts.
 
-Milestone 5 adds `supabase/schema/04_completion.sql`; see [completion setup](completion.md). Apply development schema drafts in numerical order on an isolated eClean database.
+## Roles and workflows
+
+- **Individual:** creates an account and profile; may submit an event as an individual host and may register for events.
+- **Organization owner:** registers an organization for administrator review. After approval, the owner can add consenting members and assign organizer roles.
+- **Organization organizer:** can create and manage events for an approved organization.
+- **Volunteer:** can register for any approved event without joining its organization. Registration is automatic while capacity remains.
+- **Administrator:** reviews organizations and events. There is deliberately no client-side admin promotion.
+
+The event host is either the individual creator or the approved organization. Individual events use a NULL `organization_id` and the authenticated `creator_id`; organization events retain their organization association. Event submissions remain pending until an administrator approves them.
+
+To designate a test administrator, a trusted database operator must insert the confirmed test account UUID into `public.platform_admins`. Do this only for a test account whose identity has been verified. Never promote an account from the client.
+
+## Privacy and test data
+
+Use separate fictional accounts for the individual host, organization owner/organizer, volunteer and administrator. Do not enter real participant contacts, medical details, private addresses or consent forms. Never use a service-role key in the browser. Before any real deployment, review recovery, privacy, access controls and data retention.
+
+Private event evidence is stored in a private bucket. The isolated database suite checks its metadata policies; authenticated upload, download and removal still require browser/API verification before relying on the feature.
