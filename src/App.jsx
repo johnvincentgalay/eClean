@@ -1,10 +1,20 @@
 import { useState } from 'react'
 import Account from './Account.jsx'
+import Icon from './Icon.jsx'
 import { EventJoin } from './Participation.jsx'
 import { categories, filterEvents } from './events.js'
 import { usePublicEvents } from './usePublicEvents.js'
 import { displayManila } from './event-time.js'
 import { activityStatus, filterActivityStatus } from './workspace-navigation.js'
+
+const activityTypes=[
+ {name:categories[0],icon:'cleanup',description:'Keep shared spaces and waterways clean.'},
+ {name:categories[1],icon:'tree',description:'Help restore green spaces in our community.'},
+ {name:categories[2],icon:'recycle',description:'Support segregation and responsible recycling.'},
+ {name:categories[3],icon:'leaf',description:'Take part in other environmental initiatives.'}
+]
+const steps=[['calendar','Plan an activity','Organizations prepare an activity.'],['shield','Review & approval','Administrators review submissions.'],['users','Join and participate','Volunteers register for approved events.'],['file','Document results','Organizers record participation and outcomes.']]
+const activityIcon=name=>activityTypes.find(t=>t.name===name)?.icon||'leaf'
 
 export default function App() {
   const [query, setQuery] = useState('')
@@ -16,31 +26,42 @@ export default function App() {
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header className="site-header">
-        <div className="shell nav"><a className="brand" href="#main" aria-label="eClean home"><span className="brand-mark" aria-hidden="true">e</span> eClean</a>
-          <nav aria-label="Main navigation"><a href="#events">Explore events</a><a href="#organizers">For organizations</a><a className="nav-account" href="#account">My workspace</a></nav>
+        <div className="shell nav"><a className="brand" href="#main" aria-label="eClean home"><span className="brand-mark"><Icon name="leaf" size={24}/></span><span className="brand-text">eClean<small>COMMUNITY IN ACTION</small></span></a>
+          <nav aria-label="Main navigation"><a href="#events">Explore events</a><a href="#organizers">For organizations</a><a className="nav-account" href="#account">My workspace <Icon name="arrow" size={17}/></a></nav>
         </div>
       </header>
       <main id="main" className="shell">
-        <section className="hero">
-          <div><p className="eyebrow">ILIGAN CITY · COMMUNITY ACTION</p><h1>Small actions.<br />Cleaner communities.</h1>
-          <p className="intro">Find environmental activities and connect with organizations making a difference in our community.</p>
-          <div className="hero-actions"><a href="#events" className="cta">Explore activities <span aria-hidden="true">→</span></a><a href="#account" className="hero-secondary">My workspace</a></div></div>
-          <div className="hero-panel"><p className="eyebrow">HOW ECLEAN WORKS</p><ol><li>Organizations plan safe activities.</li><li>Administrators review event proposals.</li><li>Volunteers discover and join approved events.</li><li>Organizers document participation and outcomes.</li></ol></div>
+        <section className="hero" aria-label="Welcome to eClean">
+          <div className="hero-copy">
+            <p className="eyebrow">ILIGAN CITY · COMMUNITY ACTION</p>
+            <h1>Small actions.<br/><span>Cleaner communities.</span></h1>
+            <p className="intro">Find environmental activities and connect with organizations making a difference in our community.</p>
+            <div className="hero-actions"><a href="#events" className="cta">Explore activities <Icon name="arrow" size={19}/></a><a href="#account" className="hero-secondary">My workspace</a></div>
+            <div className="hero-principles"><span><Icon name="users"/>Community-led</span><span><Icon name="shield"/>Reviewed activities</span><span><Icon name="leaf"/>Environmental action</span></div>
+          </div>
+          <div className="hero-panel">
+            <p className="eyebrow">HOW ECLEAN WORKS</p><h2>From intention to action.</h2>
+            <ol className="hero-steps">{steps.map(([icon,title,description],i)=><li key={title}><span className="step-icon"><Icon name={icon}/></span><span className="step-copy"><strong>{title}</strong><small>{description}</small></span><span className="step-number" aria-hidden="true">0{i+1}</span></li>)}</ol>
+          </div>
+        </section>
+        <section className="section activity-types" aria-labelledby="types-heading">
+          <div className="section-heading"><div><p className="eyebrow">WAYS TO GET INVOLVED</p><h2 id="types-heading">Make a difference, your way.</h2></div><p className="section-note">Choose an activity that matches your interests.</p></div>
+          <div className="type-grid">{activityTypes.map(type=><button type="button" className="type-card" key={type.name} aria-pressed={category===type.name} onClick={()=>{setCategory(type.name);setQuery('');setStatus('All statuses');document.getElementById('events')?.scrollIntoView({block:'start'})}}><span className="type-icon"><Icon name={type.icon} size={28}/></span><strong>{type.name}</strong><span className="type-description">{type.description}</span><span className="type-arrow"><Icon name="arrow" size={18}/></span></button>)}</div>
         </section>
         {demo && <aside className="notice" aria-label="Prototype notice"><strong>Development preview</strong> · All activities below are fictional examples. Account features require a configured development database.</aside>}
         <section id="events" className="section">
           <div className="section-heading"><div><p className="eyebrow">GET INVOLVED</p><h2>Explore environmental activities</h2></div><span className="count" aria-live="polite">{visible.length} {demo ? (visible.length===1?'example':'examples') : (visible.length===1?'activity':'activities')}</span></div>
-          <div className="filters"><label>Search activities<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by title or location" /></label>
+          <div className="directory-toolbar"><div className="filters"><label>Search activities<span className="search-wrap"><Icon name="search" size={18}/><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by title or location" /></span></label>
           <label>Activity type<select value={category} onChange={e => setCategory(e.target.value)}>{['All activities', ...categories].map(value => <option key={value}>{value}</option>)}</select></label>{!demo&&<label>Activity status<select value={status} onChange={e=>setStatus(e.target.value)}>{['All statuses','Upcoming','In progress','Ended','Completed','Canceled'].map(value=><option key={value}>{value}</option>)}</select></label>}</div>
-          <div className="directory-actions"><button className="secondary-btn" onClick={()=>{setQuery('');setCategory('All activities');setStatus('All statuses')}}>Clear filters</button>{!demo&&<button className="secondary-btn" onClick={refresh} disabled={loading}>Refresh activities</button>}</div>
+          <div className="directory-actions"><button className="secondary-btn" onClick={()=>{setQuery('');setCategory('All activities');setStatus('All statuses')}}>Clear filters</button>{!demo&&<button className="secondary-btn" onClick={refresh} disabled={loading}><Icon name="refresh" size={17}/>Refresh activities</button>}</div></div>
           {loading && <p className="empty" role="status">Loading activities…</p>}{error && <p className="work-message" role="alert">{error} <button className="secondary-btn" onClick={refresh}>Retry</button></p>}
-          <div className="event-grid">{visible.map(event => <article key={event.id} className="event-card"><div className="event-tags"><span className="tag">{event.category}</span><span className={'status-tag status-'+activityStatus(event).toLowerCase().replaceAll(' ','-')}>{activityStatus(event)}</span></div><h3>{event.title}</h3><p className="location">{event.location}</p><p>{event.description}</p>{!demo && <><dl className="event-facts"><div><dt>Start</dt><dd>{displayManila(event.starts_at)}</dd></div><div><dt>End</dt><dd>{displayManila(event.ends_at)}</dd></div><div><dt>Capacity</dt><dd>{event.capacity} volunteers</dd></div></dl><small>Philippine time (UTC+8)</small><details><summary>Activity details</summary><p><strong>Supplies:</strong> {event.supplies}</p><p><strong>Instructions:</strong> {event.participant_instructions}</p><p><strong>Safety:</strong> {event.safety_plan}</p><p><strong>Waste handover:</strong> {event.waste_handover_plan}</p></details></>}<div className="event-footer"><span>{event.organizer}</span>{demo ? <small>Sample activity</small> : <EventJoin event={event} />}</div></article>)}</div>
-          {!loading && !error && !visible.length && <p className="empty">No activities found. Try clearing the filters or check again later.</p>}
+          <div className="event-grid">{visible.map(event => <article key={event.id} className="event-card"><div className="event-tags"><span className="tag"><Icon name={activityIcon(event.category)} size={17}/>{event.category}</span><span className={'status-tag status-'+activityStatus(event).toLowerCase().replaceAll(' ','-')}>{activityStatus(event)}</span></div><h3>{event.title}</h3><p className="location"><Icon name="pin" size={17}/>{event.location}</p><p>{event.description}</p>{!demo && <><dl className="event-facts"><div><dt>Start</dt><dd>{displayManila(event.starts_at)}</dd></div><div><dt>End</dt><dd>{displayManila(event.ends_at)}</dd></div><div><dt>Capacity</dt><dd>{event.capacity} volunteers</dd></div></dl><small>Philippine time (UTC+8)</small><details><summary>Activity details</summary><p><strong>Supplies:</strong> {event.supplies}</p><p><strong>Instructions:</strong> {event.participant_instructions}</p><p><strong>Safety:</strong> {event.safety_plan}</p><p><strong>Waste handover:</strong> {event.waste_handover_plan}</p></details></>}<div className="event-footer"><span className="event-host"><Icon name="users" size={17}/>{event.organizer}</span>{demo ? <small>Sample activity</small> : <EventJoin event={event} />}</div></article>)}</div>
+          {!loading && !error && !visible.length && <div className="empty directory-empty"><Icon name="calendar" size={32}/><strong>No activities found.</strong><p>Try clearing the filters or check again later.</p></div>}
         </section>
         <Account />
-        <section id="organizers" className="section organizer"><div><p className="eyebrow">FOR ORGANIZATIONS</p><h2>Organize with purpose.</h2><p>eClean is designed to help organizations coordinate activities, recruit volunteers, communicate changes, record attendance and document results.</p></div><div><h3>Organizer responsibilities</h3><ul><li>Confirm site permission and safety.</li><li>Arrange supplies, supervision and waste handover.</li><li>Handle participant privacy and consent.</li><li>Keep event information and records accurate.</li></ul></div></section>
+        <section id="organizers" className="section organizer"><div className="organizer-intro"><p className="eyebrow">FOR ORGANIZATIONS</p><h2>Organize with purpose.</h2><p>eClean is designed to help organizations coordinate activities, recruit volunteers, communicate changes, record attendance and document results.</p></div><div className="organizer-checklist"><h3>Organizer responsibilities</h3><ul>{["Confirm site permission and safety.","Arrange supplies, supervision and waste handover.","Handle participant privacy and consent.","Keep event information and records accurate."].map(t=><li key={t}><Icon name="check" size={19}/>{t}</li>)}</ul></div></section>
       </main>
-      <footer className="site-footer"><div className="shell">eClean · Academic development project · Iligan City</div></footer>
+      <footer className="site-footer"><div className="shell footer-layout"><div><a href="#main" className="brand"><span className="brand-mark"><Icon name="leaf"/></span>eClean</a><p>Academic development project · Iligan City</p></div><nav aria-label="Footer navigation"><a href="#events">Activities</a><a href="#organizers">Organizations</a><a href="#account">Workspace</a></nav></div></footer>
     </>
   )
 }

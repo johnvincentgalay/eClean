@@ -1,4 +1,6 @@
 import { useEffect,useState } from 'react'
+import Icon from './Icon.jsx'
+const metricIcons={organizations:'users',pending_organizations:'users',pending_events:'calendar',pending_suggestions:'pin',completed_events:'check',registered_participations:'users',confirmed_minutes:'clock',upcoming_events:'calendar',certificates:'award'}
 import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
 import { serviceTime,csvCell } from './records.js'
@@ -23,7 +25,7 @@ export function Metrics({scope,orgId=null,revision=0}){
   const url=URL.createObjectURL(new Blob(['\uFEFF',rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
   const a=document.createElement('a');a.href=url;a.download='eclean-'+scope+'-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
  }
- return <><div className="metric-grid">{Object.entries(state.data).map(([k,v])=><div className="metric-card" key={k}><span>{labels[k]||k}</span><strong>{k==='confirmed_minutes'?serviceTime(v):v.toLocaleString()}</strong></div>)}</div><button className="secondary-btn" onClick={download}>Download summary CSV</button></>
+ return <><div className="metric-grid">{Object.entries(state.data).map(([k,v])=><div className="metric-card" key={k}><span className="metric-icon"><Icon name={metricIcons[k]} size={20}/></span><span>{labels[k]||k}</span><strong>{k==='confirmed_minutes'?serviceTime(v):v.toLocaleString()}</strong></div>)}</div><button className="secondary-btn" onClick={download}><Icon name="download" size={18}/>Download summary CSV</button></>
 }
 export default function AdminDashboard({onReview}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),[tab,setTab]=useState('organization')
