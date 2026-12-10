@@ -34,19 +34,19 @@ do $$ begin
  exception when others then if sqlerrm<>'Invalid attendance or service minutes' then raise; end if; end;
 end $$;
 select public.record_event_attendance('44444444-4444-4444-8444-444444444444','present',null);
-do $ begin
+do $$ begin
  begin
   perform public.record_event_attendance('55555555-5555-4555-8555-555555555555','absent',null);
   raise exception 'Unexpected null absent minutes';
  exception when others then if sqlerrm<>'Invalid attendance or service minutes' then raise; end if; end;
-end $;
+end $$;
 select public.record_event_attendance('55555555-5555-4555-8555-555555555555','absent',0);
-do $ begin
+do $$ begin
  begin
   perform public.finalize_event_with_options('22222222-2222-4222-8222-222222222222','Cleanup outcomes',null,null,false,null);
   raise exception 'Unexpected null certificate choice';
  exception when others then if sqlerrm<>'Choose whether to issue certificates' then raise; end if; end;
-end $;
+end $$;
 do $$ begin
  begin
   perform public.finalize_event_with_options('22222222-2222-4222-8222-222222222222','Cleanup outcomes','https://example.org/photo',null,false,false);
