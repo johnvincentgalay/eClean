@@ -9,7 +9,7 @@ eClean connects organizations conducting cleanup drives, tree planting, recyclin
 Install Node.js 22.12 or later (a supported LTS release is recommended).
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
@@ -23,4 +23,4 @@ Milestone 2 adds email/password account screens, profiles, organization review a
 - [Database design](docs/database-design.md)
 - [Development roadmap](docs/roadmap.md)
 
-The initial development environment could not reach the npm registry. A dependency lockfile must be generated and committed after a successful installation; until then builds are not fully reproducible. Never commit actual credentials, real participant information or a Supabase service-role key.
+The dependency lockfile is committed. Use npm ci for reproducible installations. Never commit actual credentials, real participant information or a Supabase service-role key.
