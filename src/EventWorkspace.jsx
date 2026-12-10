@@ -3,6 +3,7 @@ import { supabase } from './supabase.js'
 import { categories } from './events.js'
 import { ParticipantManager } from './Participation.jsx'
 import { CompletionManager } from './Completion.jsx'
+import { Metrics } from './Dashboards.jsx'
 import { manilaInstant, displayManila } from './event-time.js'
 
 const fields = [
@@ -12,7 +13,7 @@ const fields = [
   ['waste_handover_plan','Waste handover arrangements (or why not applicable)',3,1500]
 ]
 const columns='id,organization_id,title,category,description,location,starts_at,ends_at,capacity,review_status,lifecycle_status'
-export default function EventWorkspace({ organizations, memberships, user, admin }) {
+export default function EventWorkspace({ organizations, memberships, user }) {
   const [events,setEvents]=useState([])
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
@@ -59,11 +60,11 @@ export default function EventWorkspace({ organizations, memberships, user, admin
     mutate(()=>supabase.from('events').update({starts_at:manilaInstant(String(form.get('start'))),ends_at:manilaInstant(String(form.get('end'))),review_status:'pending'}).eq('id',event.id).select('id').single(),'New schedule submitted for review.')
   }
   const own=events.filter(e=>ids.includes(e.organization_id))
-  const pending=events.filter(e=>e.review_status==='pending' && e.lifecycle_status==='scheduled' && !ids.includes(e.organization_id))
-  if(!eligible.length&&!admin)return null
-  return <section aria-label="Event management">
+  if(!eligible.length)return null
+  return <section id="event-workspace" aria-label="Event management">
     <h3 className="work-heading">Environmental event management</h3>
     {error&&<p className="work-message" role="alert">{error}</p>}{message&&<p className="work-message" role="status">{message}</p>}
+    {eligible.map(org=><article className="work-card" key={org.id}><h3>{org.name} · Activity overview</h3><Metrics scope="organization" orgId={org.id} revision={revision}/></article>)}
     {eligible.length>0&&<article className="work-card">
       <h3>Submit a new event</h3><p>All submissions require administrator review. Enter public-facing details only; do not enter participant contacts or private information.</p>
       <form onSubmit={create} className="work-form">
@@ -82,22 +83,7 @@ export default function EventWorkspace({ organizations, memberships, user, admin
       <ParticipantManager event={event} />
       <CompletionManager event={event} />
     </article>)}
-    {admin&&<><h3 className="work-heading">Administrator · Event review</h3>{!pending.length&&<p>No pending events from other organizations.</p>}
-      {pending.map(event=><ReviewCard key={event.id} event={event} busy={busy} review={status=>mutate(()=>supabase.from('events').update({review_status:status}).eq('id',event.id).eq('review_status','pending').select('id').single(),'Event review recorded.')}/>)}
-    </>}
+
   </section>
 }
 
-function ReviewCard({event,busy,review}){
-  const [details,setDetails]=useState(null)
-  const [error,setError]=useState('')
-  useEffect(()=>{
-    let active=true
-    supabase.from('events').select('supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan').eq('id',event.id).single().then(r=>{if(active){if(r.error)setError(r.error.message);else setDetails(r.data)}})
-    return()=>{active=false}
-  },[event.id,event.starts_at])
-  return <article className="work-card"><h3>{event.title}</h3><p>{event.description}</p><p>{event.category} · {event.location} · {event.capacity} volunteers</p><p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)}</p>
-    {error&&<p role="alert">{error}</p>}
-    {details&&<><p>Site permission confirmed: {details.permission_confirmed?'Yes':'No'}</p>{fields.slice(3).map(([key,label])=><p key={key}><strong>{label}: </strong>{details[key]}</p>)}<div className="work-actions"><button className="primary-btn" disabled={busy} onClick={()=>review('approved')}>Approve</button><button className="secondary-btn" disabled={busy} onClick={()=>review('rejected')}>Reject</button></div></>}
-  </article>
-}

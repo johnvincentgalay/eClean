@@ -38,7 +38,7 @@ export function EventJoin({event}){
   return <div className="join-panel">{registered?<a href="#participation" className="secondary-btn">Registered · View my events</a>:session?<button className="primary-btn" disabled={busy} onClick={join}>{busy?'Registering…':'Register for event'}</button>:<a className="secondary-btn" href="#account">Sign in to register</a>}{message&&<p role="status">{message}</p>}</div>
 }
 
-export default function Participation({user,admin}){
+export default function Participation({user}){
  const [data,setData]=useState(null)
  const [error,setError]=useState('')
  const [message,setMessage]=useState('')
@@ -95,7 +95,7 @@ export default function Participation({user,admin}){
   <form className="work-form" onSubmit={suggest}><label>Public location<input name="location" minLength={3} maxLength={250} required/></label><label>Activity type<select name="category">{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Why this location?<textarea name="description" minLength={10} maxLength={1500} required/></label><button className="primary-btn" disabled={busy}>Submit suggestion</button></form></article>
   <h3 className="work-heading">Community location suggestions</h3>
   {!data.suggestions.length&&<p>No suggestions available.</p>}
-  {data.suggestions.map(s=><article className="work-card" key={s.id}><h3>{s.location}</h3><p>{s.category} · {s.review_status}</p><p>{s.description}</p>{admin&&s.review_status==='pending'&&<div className="work-actions">{['approved','rejected'].map(status=><button key={status} className="secondary-btn" disabled={busy} onClick={()=>mutate(()=>supabase.from('location_suggestions').update({review_status:status}).eq('id',s.id).eq('review_status','pending').select('id').single(),'Suggestion reviewed.')}>{status==='approved'?'Approve':'Reject'}</button>)}</div>}</article>)}
+  {data.suggestions.map(s=><article className="work-card" key={s.id}><h3>{s.location}</h3><p>{s.category} · {s.review_status}</p><p>{s.description}</p></article>)}
   </>}
  </section>
 }

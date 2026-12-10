@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import EventWorkspace from './EventWorkspace.jsx'
 import Participation from './Participation.jsx'
+import AdminDashboard, { Metrics } from './Dashboards.jsx'
 
 export default function Account() {
   const [session, setSession] = useState(null)
@@ -116,7 +117,9 @@ function Workspace({ user }) {
   return <>
     {error && <p role="alert" className="work-message">{error}</p>}
     {message && <p role="status" className="work-message">{message}</p>}
-    <div className="work-grid">
+    <nav className="workspace-nav" aria-label="Workspace navigation"><a className="secondary-btn" href="#profile-workspace">Profile and organizations</a><a className="secondary-btn" href="#participation">My activities</a>{(owned.some(o=>o.review_status==="approved")||joined.some(m=>m.role==="organizer"))&&<a className="secondary-btn" href="#event-workspace">Manage events</a>}{data.admin&&<a className="secondary-btn" href="#admin-workspace">Administration</a>}</nav>
+    <section aria-label="Volunteer overview"><h3 className="work-heading">My participation overview</h3><Metrics scope="volunteer" revision={revision}/></section>
+    <div id="profile-workspace" className="work-grid">
       <article className="work-card"><h3>Individual profile</h3><p>Signed in as {user.email}</p><p className="account-id">Account ID: <code>{user.id}</code></p><p>Share this ID only with an organization you agree to join.</p>
         <form className="work-form" onSubmit={profileSubmit}><label>Display name<input name="name" defaultValue={data.profile?.display_name || ''} minLength={2} maxLength={100} required /></label><button className="primary-btn" disabled={busy}>Save profile</button></form>
       </article>
@@ -135,11 +138,8 @@ function Workspace({ user }) {
     <h3 className="work-heading">Organizations you joined</h3>
     {!joined.length && <p>No memberships yet. You will not need to join an organization to register for its public events.</p>}
     {joined.map(m => <article className="work-card" key={m.organization_id}><h3>{data.orgs.find(o=>o.id===m.organization_id)?.name || 'Organization'}</h3><p>{m.role}</p><button className="secondary-btn" disabled={busy} onClick={() => removeMember(m)}>Leave organization</button></article>)}
-    <Participation user={user} admin={data.admin} />
-    <EventWorkspace organizations={data.orgs} memberships={data.members} user={user} admin={data.admin} />
-    {data.admin && <><h3 className="work-heading">Administrator · Organization review</h3>
-      {!data.orgs.some(o => o.review_status === 'pending') && <p>No pending applications.</p>}
-      {data.orgs.filter(o => o.review_status === 'pending').map(org => <article className="work-card" key={org.id}><h3>{org.name}</h3><p>{org.description}</p><div className="work-actions">{['approved','rejected'].map(status => <button key={status} disabled={busy} className={status==='approved'?'primary-btn':'secondary-btn'} onClick={() => mutate(() => supabase.from('organizations').update({review_status:status}).eq('id',org.id).eq('review_status','pending').select('id').single(),'Review recorded.')}>{status==='approved'?'Approve':'Reject'}</button>)}</div></article>)}
-    </>}
+    <Participation user={user} admin={false} />
+    <EventWorkspace organizations={data.orgs} memberships={data.members} user={user} />
+    {data.admin && <AdminDashboard onReview={()=>setRevision(v=>v+1)} /> }
   </>
 }
