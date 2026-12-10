@@ -9,6 +9,10 @@ insert into public.profiles(id,display_name) values
 -- An individual can submit an event without an organization.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+select auth.uid() as auth_uid,current_setting('request.jwt.claim.sub',true) as jwt_sub,
+       null::uuid is null as org_null_check,
+       (now()+interval '10 days')>now() as future_check,
+       (select with_check from pg_policies where schemaname='public' and tablename='events' and policyname='submit_event') as submit_policy;
 insert into public.events(organization_id,category,title,description,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan)
 values(
  null,'Cleanup drive','Individual coastal cleanup',
