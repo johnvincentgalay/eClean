@@ -7,7 +7,7 @@ begin
     new.organization_id,new.review_status,new.lifecycle_status,new.starts_at,new.creator_id;
   return new;
 end
-$;
+$fn$;
 create trigger test_event_insert_debug before insert on public.events
 for each row execute function public.test_event_insert_debug();
 insert into public.platform_admins values ('00000000-0000-4000-8000-000000000003');
