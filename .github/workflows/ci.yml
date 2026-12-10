@@ -19,6 +19,9 @@ jobs:
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Emit generated lockfile for repository maintenance
+        run: |
+          node -e 'const fs=require("node:fs"); console.log("ECLEAN_LOCK_START"); console.log(fs.readFileSync("package-lock.json","utf8")); console.log("ECLEAN_LOCK_END")'
       - run: npm test
       - run: npm run build
       - name: Preserve generated lockfile
