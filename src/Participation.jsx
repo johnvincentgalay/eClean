@@ -83,7 +83,7 @@ export default function Participation({user}){
   <button className="secondary-btn" onClick={()=>setRevision(n=>n+1)}>Refresh activities and updates</button>
   {!data?<p role="status">Loading participation…</p>:<>
   {!data.registrations.length&&<div className="empty"><h3>No registrations yet</h3><p>Find an approved event to start volunteering.</p><a className="primary-btn" href="#events">Explore activities</a></div>}
-  {data.registrations.map(r=><article className="work-card" key={r.id}><h3>{r.events?.title||'Event'}</h3><p>{r.status} · {r.events?.lifecycle_status} · {r.events?.review_status}</p>
+  {data.registrations.map(r=><article className="work-card" key={r.id}><h3>{r.events?.title||'Event'}</h3><div className="record-status"><span className={"status-tag "+(r.status==='registered'?'review-approved':'')}>{r.status}</span><span className="status-tag">{r.events?.lifecycle_status}</span><span className={"status-tag review-"+r.events?.review_status}>{r.events?.review_status}</span></div>
   {r.events&&<><p>{r.events.location} · {displayManila(r.events.starts_at)}</p>{r.events.review_status!=='approved'&&<p>Schedule awaiting review or rejected. Do not attend until an approved schedule is confirmed.</p>}</>}
   {r.status==='registered'&&<>
    <VolunteerRecord registration={r} revision={revision} />
@@ -125,7 +125,7 @@ export function ParticipantManager({event}){
   {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
   <p>{rows.filter(r=>r.status==='registered').length} / {event.capacity} registered</p>
   <button className="secondary-btn" onClick={()=>setRevision(n=>n+1)}>Refresh participant list</button>
-  {rows.map(r=><p key={r.id}>{r.volunteer_name} · {r.status}</p>)}
+  {!rows.length&&<p className="field-help">No participants yet.</p>}<ul className="participant-list">{rows.map(r=><li key={r.id}><strong>{r.volunteer_name}</strong><span className={"status-tag "+(r.status==='registered'?'review-approved':'')}>{r.status}</span></li>)}</ul>
   {event.review_status==='approved'&&event.lifecycle_status==='scheduled'&&<form className="work-form" onSubmit={post}><label>Announcement to registered volunteers<textarea name="message" minLength={3} maxLength={1500} required/></label><button className="primary-btn" disabled={busy}>Publish announcement</button></form>}
   {announcements.map(a=><p key={a.id}>{a.message} · {displayManila(a.created_at)}</p>)}
  </details>
