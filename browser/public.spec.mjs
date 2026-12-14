@@ -34,7 +34,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       expect(overflow, hash).toBeLessThanOrEqual(1)
       if (!hash || [320, 768, 1280].includes(width)) {
-        const name = hash.split('/')[0] || 'public'
+        const name = hash === 'signup' ? 'public-signup' : hash.split('/')[0] || 'public'
         await page.screenshot({ path: 'browser-results/' + name + '-' + width + '.png', fullPage: true })
       }
     }
