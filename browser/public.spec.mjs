@@ -1,4 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { checkControls } from './layout.mjs'
+
+test.beforeEach(({ page }) => {
+  page.on('console', message => {
+    if (message.type() === 'error') throw new Error('Unexpected browser console error on the demo site')
+  })
+})
 
 const navigation = page => page.getByRole('navigation', { name: 'Main navigation' })
 const cards = page => page.locator('.event-card')
@@ -33,6 +40,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
       }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       expect(overflow, hash).toBeLessThanOrEqual(1)
+      await checkControls(page, hash + ' ' + width)
       if (!hash || [320, 768, 1280].includes(width)) {
         const name = hash === 'signup' ? 'public-signup' : hash.split('/')[0] || 'public'
         await page.screenshot({ path: 'browser-results/' + name + '-' + width + '.png', fullPage: true })
@@ -98,4 +106,32 @@ test('direct workspace link, mobile disclosure and Escape focus return', async (
   await navigation(page).getByRole('link', { name: 'Explore activities' }).click()
   await expect(cards(page)).toHaveCount(3)
   await expect(navigation(page)).toBeHidden()
+})
+
+test('Public controls work with larger text and reduced motion', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({width: 390, height: 844})
+  await page.goto('/')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  const tree = page.getByRole('button', {name:'Tree planting'})
+  await tree.click()
+  await expect(tree).toHaveAttribute('aria-pressed','true')
+  await expect(cards(page)).toHaveCount(1)
+  await checkControls(page,'200% public text')
+  await page.getByRole('link', {name:/View details/}).click()
+  await expect(page.locator('h1')).toContainText('Community tree planting')
+  await expect(page.getByText('Safety on site')).toBeVisible()
+  await expect(page.locator('.registration-card')).toContainText('Registration is unavailable')
+  await checkControls(page,'200% details text')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+  await expect(page.locator('.back-link')).toHaveCSS('transition-duration', '0s')
+})
+
+test('Empty search recovery returns all examples and keeps keyboard focus useful', async ({page}) => {
+  await page.goto('/#events')
+  await page.getByLabel('Search activities').fill('no-match-'.repeat(18))
+  await expect(cards(page)).toHaveCount(0)
+  await page.getByRole('button',{name:'Show upcoming activities'}).click()
+  await expect(cards(page)).toHaveCount(3)
+  await expect(page.getByLabel('Search activities')).toBeFocused()
 })
