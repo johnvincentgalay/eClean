@@ -1,76 +1,122 @@
-import { useEffect, useState } from 'react'
-import Account from './Account.jsx'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import Icon from './Icon.jsx'
-import { EventJoin } from './Participation.jsx'
-import { categories, filterEvents } from './events.js'
-import { usePublicEvents } from './usePublicEvents.js'
-import { displayManila } from './event-time.js'
-import { activityStatus, filterActivityStatus } from './workspace-navigation.js'
+import Directory from './Directory.jsx'
+import { isWorkspace } from './workspace-navigation.js'
+import { useSession } from './useSession.js'
 
-const activityTypes=[
- {name:categories[0],icon:'cleanup',description:'Keep shared spaces and waterways clean.'},
- {name:categories[1],icon:'tree',description:'Help restore green spaces in our community.'},
- {name:categories[2],icon:'recycle',description:'Support segregation and responsible recycling.'},
- {name:categories[3],icon:'leaf',description:'Take part in other environmental initiatives.'}
-]
-const steps=[['calendar','Plan an activity','Individuals and organizations create activities.'],['shield','Review & approval','Administrators review submissions.'],['users','Join and participate','Volunteers register for approved events.'],['file','Document results','Organizers record participation and outcomes.']]
-const activityIcon=name=>activityTypes.find(t=>t.name===name)?.icon||'leaf'
+const Account = lazy(() => import('./Account.jsx'))
+const links = [['#main', 'Home'], ['#events', 'Explore activities'], ['#organizers', 'For organizers']]
+
+function Header({ hash, user }) {
+  const [open, setOpen] = useState(false)
+  const toggle = useRef(null)
+  const current = isWorkspace(hash) ? '#account' : hash.startsWith('#activity/') ? '#events' : hash || '#main'
+  const nav = [...links, ...(user ? [['#account', 'My workspace']] : [['#account', 'Sign in'], ['#signup', 'Create account']])]
+  useEffect(() => setOpen(false), [hash])
+  return <header className="site-header" onKeyDown={e => {
+    if (open && e.key === 'Escape') { setOpen(false); toggle.current.focus() }
+  }}>
+    <div className="shell nav">
+      <a className="brand" href="#main" aria-label="eClean home" onClick={() => setOpen(false)}>
+        <span className="brand-mark"><Icon name="leaf" size={26}/></span>eClean
+      </a>
+      <button className="menu-toggle secondary-btn" ref={toggle} aria-expanded={open} aria-controls="navigation"
+        onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'} size={20}/>{open ? 'Close' : 'Menu'}</button>
+      <nav id="navigation" aria-label="Main navigation" className={open ? 'expanded' : ''}>
+        {nav.map(([href, label], i) => <a key={href} href={href}
+          aria-current={(hash === '#signup' && !user ? '#signup' : current) === href ? 'page' : undefined}
+          className={(i === nav.length - 1 ? 'primary-btn' : '') + (i === 3 ? ' account-link' : '')}
+          onClick={() => setOpen(false)}>
+          {label}{i === nav.length - 1 && <Icon name="arrow" size={17}/>}
+        </a>)}
+      </nav>
+    </div>
+  </header>
+}
+
+function Welcome() {
+  return <section className="hero" aria-label="Welcome to eClean">
+    <div className="hero-copy">
+      <p className="eyebrow"><Icon name="pin" size={17}/>Iligan City, Philippines</p>
+      <h1>Small actions.<br/><span>Cleaner communities.</span></h1>
+      <p className="intro">Join a local cleanup, plant trees or start an environmental activity with your neighbors in Iligan City.</p>
+      <div className="hero-actions">
+        <a className="primary-btn" href="#events">Explore activities <Icon name="arrow" size={18}/></a>
+        <a className="secondary-btn" href="#event-create"><Icon name="plus" size={18}/>Host an activity</a>
+      </div>
+    </div>
+    <img className="hero-art" alt="" src="/community.svg" width="700" height="480" fetchPriority="high" />
+  </section>
+}
+
+function Organizers() {
+  const steps = [
+    ['users', 'Choose a host', 'Use your own account or an approved organization you own or manage. Volunteers can join without membership.'],
+    ['shield', 'Prepare a safe plan', 'Confirm site permission, supervision and first aid. Plan for weather, accessibility, consent, protective equipment and responsible waste handover where needed.'],
+    ['calendar', 'Submit for review', 'An administrator reviews your submission before it appears publicly. Approval is a platform decision. Site permission and safety remain your responsibility.'],
+    ['file', 'Coordinate and document', 'Share updates with your volunteers. A new schedule needs review again. After the event, confirm attendance and publish your outcome report.']
+  ]
+  return <section className="organizer-info">
+    <p className="eyebrow">For organizers</p><h1>Host an activity in Iligan City</h1>
+    <ol className="steps">{steps.map(([icon, title, description]) => <li key={title}>
+      <Icon name={icon} size={25}/><div><h2>{title}</h2><p>{description}</p></div>
+    </li>)}</ol>
+    <div className="work-actions"><a className="primary-btn" href="#event-create">Create an event <Icon name="arrow" size={18}/></a>
+      <a className="secondary-btn" href="#organizations-workspace">Manage organizations</a></div>
+  </section>
+}
 
 export default function App() {
-  const [hash,setHash]=useState(()=>window.location.hash)
-  useEffect(()=>{const update=()=>setHash(window.location.hash);window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[])
-  const workspaceView=['#account','#workspace-overview','#profile-workspace','#participation','#event-workspace','#admin-workspace'].includes(hash)
-  useEffect(()=>{
-    if(workspaceView){if(hash==='#account')document.getElementById('account')?.scrollIntoView({block:'start'})}
-    else if(['#main','#events','#organizers'].includes(hash))document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'})
-  },[hash,workspaceView])
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('All activities')
-  const [status,setStatus]=useState('All statuses')
-  const { items, demo, loading, error, refresh } = usePublicEvents()
-  const visible = filterActivityStatus(filterEvents(items, query, category),demo?'All statuses':status)
-  return (
-    <>
-      <a className="skip" href="#main">Skip to content</a>
-      <header className="site-header">
-        <div className="shell nav"><a className="brand" href="#main" aria-label="eClean home"><span className="brand-mark"><Icon name="leaf" size={24}/></span><span className="brand-text">eClean<small>COMMUNITY IN ACTION</small></span></a>
-          <nav aria-label="Main navigation"><a href="#events" aria-current={!workspaceView&&hash==="#events"?"location":undefined}>Explore events</a><a href="#organizers" aria-current={!workspaceView&&hash==="#organizers"?"location":undefined}>For organizers</a><a className="nav-account" href="#account" aria-current={workspaceView?"page":undefined}>My workspace <Icon name="arrow" size={17}/></a></nav>
-        </div>
-      </header>
-      <main id="main" className={workspaceView?"shell workspace-page":"shell"}>
-        <div hidden={workspaceView}>
-        <section className="hero" aria-label="Welcome to eClean">
-          <div className="hero-copy">
-            <p className="eyebrow">ILIGAN CITY · COMMUNITY ACTION</p>
-            <h1>Small actions.<br/><span>Cleaner communities.</span></h1>
-            <p className="intro">Find environmental activities created by individuals and organizations, then join the work happening in our community.</p>
-            <div className="hero-actions"><a href="#events" className="cta">Explore activities <Icon name="arrow" size={19}/></a><a href="#event-workspace" className="hero-secondary">Host an activity</a></div>
-            <div className="hero-principles"><span><Icon name="users"/>Community-led</span><span><Icon name="shield"/>Reviewed activities</span><span><Icon name="leaf"/>Environmental action</span></div>
-          </div>
-          <div className="hero-panel">
-            <p className="eyebrow">HOW ECLEAN WORKS</p><h2>From intention to action.</h2>
-            <ol className="hero-steps">{steps.map(([icon,title,description],i)=><li key={title}><span className="step-icon"><Icon name={icon}/></span><span className="step-copy"><strong>{title}</strong><small>{description}</small></span><span className="step-number" aria-hidden="true">0{i+1}</span></li>)}</ol>
-          </div>
-        </section>
-        <section className="section activity-types" aria-labelledby="types-heading">
-          <div className="section-heading"><div><p className="eyebrow">WAYS TO GET INVOLVED</p><h2 id="types-heading">Make a difference, your way.</h2></div><p className="section-note">Choose an activity that matches your interests.</p></div>
-          <div className="type-grid">{activityTypes.map(type=><button type="button" className="type-card" key={type.name} aria-pressed={category===type.name} onClick={()=>{setCategory(type.name);setQuery('');setStatus('All statuses');document.getElementById('events')?.scrollIntoView({block:'start'})}}><span className="type-icon"><Icon name={type.icon} size={28}/></span><strong>{type.name}</strong><span className="type-description">{type.description}</span><span className="type-arrow"><Icon name="arrow" size={18}/></span></button>)}</div>
-        </section>
-        {demo && <aside className="notice" aria-label="Prototype notice"><strong>Development preview</strong> · All activities below are fictional examples. Account features require a configured development database.</aside>}
-        <section id="events" className="section">
-          <div className="section-heading"><div><p className="eyebrow">GET INVOLVED</p><h2>Explore environmental activities</h2></div><span className="count" aria-live="polite">{visible.length} {demo ? (visible.length===1?'example':'examples') : (visible.length===1?'activity':'activities')}</span></div>
-          <div className="directory-toolbar"><div className="filters"><label>Search activities<span className="search-wrap"><Icon name="search" size={18}/><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by title or location" /></span></label>
-          <label>Activity type<select value={category} onChange={e => setCategory(e.target.value)}>{['All activities', ...categories].map(value => <option key={value}>{value}</option>)}</select></label>{!demo&&<label>Activity status<select value={status} onChange={e=>setStatus(e.target.value)}>{['All statuses','Upcoming','In progress','Ended','Completed','Canceled'].map(value=><option key={value}>{value}</option>)}</select></label>}</div>
-          <div className="directory-actions"><button className="secondary-btn" onClick={()=>{setQuery('');setCategory('All activities');setStatus('All statuses')}}>Clear filters</button>{!demo&&<button className="secondary-btn" onClick={refresh} disabled={loading}><Icon name="refresh" size={17}/>Refresh activities</button>}</div></div>
-          {loading && <p className="empty" role="status">Loading activities…</p>}{error && <p className="work-message" role="alert">{error} <button className="secondary-btn" onClick={refresh}>Retry</button></p>}
-          <div className="event-grid">{visible.map(event => <article key={event.id} className="event-card"><div className="event-tags"><span className="tag"><Icon name={activityIcon(event.category)} size={17}/>{event.category}</span><span className={'status-tag status-'+activityStatus(event).toLowerCase().replaceAll(' ','-')}>{activityStatus(event)}</span></div><h3>{event.title}</h3><p className="location"><Icon name="pin" size={17}/>{event.location}</p><p className="event-description">{event.description}</p>{!demo && <><dl className="event-facts"><div><dt>Start</dt><dd>{displayManila(event.starts_at)}</dd></div><div><dt>End</dt><dd>{displayManila(event.ends_at)}</dd></div><div><dt>Capacity</dt><dd>{event.capacity} volunteers</dd></div></dl><small>Philippine time (UTC+8)</small><details><summary>Activity, safety &amp; waste details</summary><div className="notice"><strong>Volunteer safety reminder</strong><p>Do not enter rivers, canals, drains, culverts, floodwater, unstable banks or restricted areas. Do not touch medical waste, chemicals, unknown substances, batteries, sharp dangerous objects or other potentially hazardous waste. Report hazards to the barangay/city authorities or trained personnel.</p></div><p><strong>Supplies:</strong> {event.supplies}</p><p className="event-instructions"><strong>Participant arrangements:</strong> {event.participant_instructions}</p><p className="event-instructions"><strong>Safety:</strong> {event.safety_plan}</p><p className="event-instructions"><strong>Waste handover:</strong> {event.waste_handover_plan}</p></details></>}<div className="event-footer"><span className="event-host"><Icon name="users" size={17}/>{event.organizer}</span>{demo ? <small>Sample activity</small> : <EventJoin event={event} />}</div></article>)}</div>
-          {!loading && !error && !visible.length && <div className="empty directory-empty"><Icon name="calendar" size={32}/><strong>No activities found.</strong><p>Try clearing the filters or check again later.</p></div>}
-        </section>
-        <section id="organizers" className="section organizer"><div className="organizer-intro"><p className="eyebrow">FOR INDIVIDUALS &amp; ORGANIZATIONS</p><h2>Organize with purpose.</h2><p>eClean helps individuals and organizations coordinate activities, recruit volunteers, communicate changes, record attendance and document results. It does not replace official waste collection, permits or emergency reporting.</p></div><div className="organizer-checklist"><h3>Organizer responsibilities</h3><ul>{["Confirm site permission and safety.","Arrange supplies, supervision and waste handover.","Arrange eligibility, first aid, consent and guardian requirements.","Keep event information and records accurate."].map(t=><li key={t}><Icon name="check" size={19}/>{t}</li>)}</ul></div></section>
-        </div>
-        <div hidden={!workspaceView}><Account /></div>
-      </main>
-      <footer className="site-footer"><div className="shell footer-layout"><div><a href="#main" className="brand"><span className="brand-mark"><Icon name="leaf"/></span>eClean</a><p>Academic development project · Iligan City</p></div><nav aria-label="Footer navigation"><a href="#events">Activities</a><a href="#organizers">Organizations</a><a href="#account">Workspace</a></nav></div></footer>
-    </>
-  )
+  const auth = useSession()
+  const [hash, setHash] = useState(() => window.location.hash)
+  const [filters, setFilters] = useState({ query: '', category: 'All activities', status: 'Upcoming' })
+  const destination = useRef(null)
+  const workspace = isWorkspace(hash)
+  const details = hash.startsWith('#activity/')
+  const home = !workspace && !details && !['#organizers', '#events'].includes(hash)
+  useEffect(() => {
+    const update = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  useEffect(() => {
+    const main = document.getElementById('main')
+    if (hash) main?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+    document.title = (workspace ? 'Workspace' : details ? 'Activity details' : home ? 'Environmental activities in Iligan City'
+      : hash === '#organizers' ? 'For organizers' : 'Explore activities') + ' | eClean'
+  }, [hash, workspace, details, home])
+
+  // Restore only app-owned destinations, never an external redirect parameter.
+  useEffect(() => {
+    if (!workspace) { destination.current = null; return }
+    if (!auth.ready) return
+    if (!auth.user && !['#account', '#signup'].includes(hash)) destination.current = hash
+    if (auth.user && destination.current && ['#account', '#signup'].includes(hash)) {
+      window.location.replace(destination.current)
+      destination.current = null
+    }
+  }, [hash, workspace, auth.ready, auth.user])
+  function returnToActivity() {
+    if (destination.current?.startsWith('#activity/')) window.location.hash = destination.current
+  }
+  return <>
+    <a className="skip" href="#main" onClick={e => {
+      if (!home) { e.preventDefault(); document.getElementById('main').focus() }
+    }}>Skip to content</a>
+    <Header hash={hash} user={auth.user}/>
+    <main id="main" tabIndex={-1} className={'shell ' + (workspace ? 'workspace-page' : 'public-page')}>
+      {workspace ? <Suspense fallback={<p role="status">Opening workspace…</p>}>
+        <Account {...auth} hash={hash} onProfileSaved={returnToActivity}/>
+      </Suspense> : hash === '#organizers' ? <Organizers/> : <>
+        {home && <Welcome/>}
+        <Directory home={home} id={details ? hash.slice(10) : null} filters={filters} setFilters={setFilters}
+          user={auth.user} ready={auth.ready} remember={() => { destination.current = hash }}/>
+      </>}
+    </main>
+    <footer className="site-footer"><div className="shell footer-layout">
+      <p><strong>eClean</strong> · Academic prototype for Iligan City</p>
+      <nav aria-label="Footer navigation"><a href="#events">Activities</a><a href="#organizers">For organizers</a><a href="#account">Workspace</a></nav>
+    </div></footer>
+  </>
 }

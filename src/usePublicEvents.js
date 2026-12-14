@@ -2,23 +2,50 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import { events } from './events.js'
 
-export function usePublicEvents(){
-  const refresh=()=>window.dispatchEvent(new Event('eclean-events-changed'))
-  const [state,setState]=useState({items:supabase?[]:events,loading:!!supabase,error:''})
-  useEffect(()=>{
-    if(!supabase)return
-    let active=true, version=0
-    async function load(){
-      const current=++version
-      setState(s=>({...s,loading:true,error:''}))
-      const result=await supabase.from('events').select('id,title,category,location,description,starts_at,ends_at,capacity,lifecycle_status,supplies,participant_instructions,safety_plan,waste_handover_plan,organizations(name)').eq('review_status','approved').order('starts_at')
-      if(!active||current!==version)return
-      if(result.error)setState({items:[],loading:false,error:'Unable to load published activities. Please try again.'})
-      else setState({items:result.data.map(e=>({...e,organizer:e.organizations?.name||'Individual organizer'})),loading:false,error:''})
+// Stay compatible with deployments through migration 09. Remaining places are
+// an optional public aggregate, never a count of RLS-filtered participant rows.
+const countsEnabled = import.meta.env.VITE_ENABLE_EVENT_AVAILABILITY === 'true'
+const columns = 'id,title,category,location,description,starts_at,ends_at,capacity,lifecycle_status,supplies,participant_instructions,safety_plan,waste_handover_plan,organizations(name)'
+
+async function loadDirectory(signal) {
+  const result = await supabase.from('events').select(columns).eq('review_status', 'approved')
+    .order('starts_at').order('id').abortSignal(signal)
+  if (result.error) throw result.error
+  const rows = result.data
+  const places = new Map()
+  if (countsEnabled && rows.length) {
+    const { data } = await supabase.rpc('event_availability', { p_events: rows.map(e => e.id) }).abortSignal(signal)
+    data?.forEach(row => places.set(row.event_id, row.spots_left))
+  }
+  return rows.map(row => ({
+    ...row, organizer: row.organizations?.name || 'Individual organizer', remaining: places.get(row.id)
+  }))
+}
+
+export function usePublicEvents() {
+  const [revision, setRevision] = useState(0)
+  const [state, setState] = useState({ items: supabase ? [] : events, loading: !!supabase, error: '' })
+  const refresh = () => setRevision(n => n + 1)
+  useEffect(() => {
+    if (!supabase) return
+    window.addEventListener('eclean-events-changed', refresh)
+    window.addEventListener('eclean-participation-changed', refresh)
+    return () => {
+      window.removeEventListener('eclean-events-changed', refresh)
+      window.removeEventListener('eclean-participation-changed', refresh)
     }
-    load()
-    window.addEventListener('eclean-events-changed',load)
-    return()=>{active=false;window.removeEventListener('eclean-events-changed',load)}
-  },[])
-  return {...state, demo:!supabase, refresh}
+  }, [])
+  useEffect(() => {
+    if (!supabase) return
+    const controller = new AbortController()
+    const { signal } = controller
+    setState(previous => ({ ...previous, loading: true, error: '' }))
+    loadDirectory(signal).then(items => {
+      if (!signal.aborted) setState({ items, loading: false, error: '' })
+    }).catch(() => {
+      if (!signal.aborted) setState({ items: [], loading: false, error: 'We could not load published activities. Check your connection and try again.' })
+    })
+    return () => controller.abort()
+  }, [revision])
+  return { ...state, demo: !supabase, refresh }
 }

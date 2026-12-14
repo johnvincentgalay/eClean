@@ -1,14 +1,18 @@
-# Completion and documentation (Milestone 5)
+# Attendance, outcomes and photos
 
-Apply the reviewed 04_completion.sql development schema after 01–03 on an isolated eClean database. No hosted database changes are included.
+In **Manage events**, select the event's attendance and completion section. Only its individual host or authorized organization managers can record attendance. The event must be approved, have ended and remain unfinalized. Canceled events cannot be completed.
 
-- After an approved event ends, authorized organizers record each registered person's present/absent status and confirmed service minutes. Minutes cannot exceed the scheduled duration or seven days. Withdrawn registrations are not eligible.
-- Finalization requires attendance for all active registrations and a written outcome report. It locks the event and attendance records and issues one certificate record per confirmed attendee, not per registrant.
-- Participants can read their own attendance, confirmed service time and certificate. Organizers can export their event's attendance as CSV; formula-like text is escaped.
-- Before/after documentation initially uses optional HTTPS photo links, not direct upload. Organizers must confirm permission to share. Links are visible to the host and registered participants, not anonymous visitors. Externally hosted files have their own access controls; do not enter sensitive information or private signed URLs. Direct private Storage uploads remain a later integration task.
-- Certificates are printable participation records with a unique database identifier, not official accredited credentials or publicly verified credentials. Printing and browser PDF output require real browser testing.
-- The PostgreSQL harness exercises permission boundaries, premature attendance, excessive service time, missing consent, completion, certificate eligibility and record freezing. Live Supabase Auth/PostgREST, actual concurrent requests and browser print verification remain required.
+1. Mark each registered volunteer present or absent. Exclude withdrawals. For present volunteers, leave service minutes blank if unknown or enter a positive whole number up to the scheduled duration or 10,080 minutes, whichever is shorter. Absences record zero.
+2. Write a 10–2,000 character outcome summary. Include only results the organizer can support. Photos are optional.
+3. Choose whether to issue certificates. Finalization requires attendance for every active registration and locks the report and attendance. Only present volunteers receive certificates when selected.
+4. Volunteers can check their own record under **My activities**. A certificate records participation and carries no accreditation. Browser print or PDF support depends on the device. Keep attendance exports private.
 
-## Milestone 9.1: Optional participation records
+## Before and after evidence
 
-The candidate migration permits null service minutes for present volunteers; absent volunteers retain zero. Attendance status is still required for every active registration before completion. Organizers explicitly opt in to issuing certificates to all present volunteers (default unchecked in the new interface). Certificates without recorded hours omit the service-time line. CSV exports preserve blank unrecorded hours. Existing records and the legacy finalize RPC are retained for compatibility with the deployed frontend. Deploy the migration before merging this frontend; do not run the candidate alongside its final timestamped migration. Direct private photo uploads are a separate milestone.
+Use site photos without identifiable people, private documents, addresses or sensitive location data. Confirm permission to share them with registered volunteers. Each slot accepts one external HTTPS link or one private image. An external service controls access to linked files. Never share credentials or temporary signed URLs.
+
+The optional upload interface uses `VITE_ENABLE_PRIVATE_EVIDENCE=true`. It accepts JPEG, PNG or WebP up to 5 MiB, checks the file signature and decodes the image, then creates a JPEG copy up to 2,048 pixels on the long edge without the original file metadata. Inspect the picture itself for private content. The interface requests private previews with the signed-in session.
+
+The private `eclean-event-evidence` bucket uses `<event-id>/before` and `<event-id>/after`. Authorized hosts can add or remove drafts after an eligible event ends and before completion. Remove an existing draft before replacing it or supplying a link in that slot. After completion, hosts and registered participants can view the finalized evidence under the storage policies. Direct edits and deletion of finalized private evidence are denied.
+
+Migrations 07–09 already include optional records and the storage policies for both host types. Do not replay SQL from draft PR #13. Verify actual upload, preview, removal, finalization and denied access with disposable images on the target environment before enabling uploads broadly. See [private media verification](private-media.md) for the transfer procedure and evidence.

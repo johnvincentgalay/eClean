@@ -21,7 +21,7 @@ test('requires every safety and waste-readiness confirmation', () => {
   const checks = { ...completeChecks, hazard_response: false }
   assert.throws(
     () => buildEventReadiness({ ...base, checks }),
-    /every safety and waste-readiness item/i
+    /all safety and site care arrangements/i
   )
 })
 

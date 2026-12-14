@@ -1,25 +1,17 @@
-# Research-to-prototype alignment
+# Research alignment
 
-Source: *Addressing Trash Pollution in Iligan City Through an Organization-Led Community Cleanup Coordination Platform*, revised November 2026, proposed solution and safety/governance/inclusion (pp. 11–12). The paper describes a concept, not completed fieldwork or measured impact. Individual hosting is retained by later project-owner decision.
+The revised November 2026 paper *Addressing Trash Pollution in Iligan City Through an Organization-Led Community Cleanup Coordination Platform* describes the proposed solution and its safety, governance and inclusion requirements on pages 11–12. The project owner later allowed individuals to host directly. The prototype demonstrates coordination workflows. It provides no field evidence of environmental impact.
 
-| Proposed requirement | Prototype implementation / remaining limit |
-|---|---|
-| Individual account, organization review and authorized organizer roles | Supabase Auth, profiles, organization review, owner-managed consenting members by account ID; actual invitation/acceptance workflow is not implemented. |
-| Event purpose, location, dates, eligibility, capacity, supplies, contact, permissions, safety and handover | EventWorkspace form and existing events columns. Eligibility, contact, accessibility/offline route, first aid and supervision are saved in participant_instructions; paper-alignment form validates these on the client. Existing events are preserved. |
-| Administrator review before publication | Review queue, decisions, history and public approved-event directory. Approval is not a permit or certification. |
-| Independent volunteer registration | Automatic registration within capacity and withdrawal; no membership needed. Eligibility is organizer-declared guidance, not automated age/consent verification. |
-| Organizer-assisted offline route | Public contact and offline instructions are required. Offline participants are arranged manually by the organizer; no offline registration database entry or capacity reservation is implemented. |
-| Participant lists, announcements, changes, cancellations | Host workspace, updates and registration list. |
-| Attendance and optional records | Organizer-confirmed attendance, optional service minutes and certificates, CSV and print. |
-| Before/after documentation | Outcome summary and optional external HTTPS photo links with consent; direct private uploads remain deferred in PR #13. |
-| Community location suggestions | Approximate public location and description, optional consented external photo link, admin approval/rejection. No duplicate/hazard detection automation or official referral integration. |
-| Safety, privacy, inclusion | Readiness checklist, organizer responsibilities, no hazardous-waste handling, public instructions and role-scoped records. No guardian identity collection; consent handled by organizers. External links are not private or content-verified. |
-| Exclusions | No gamification, no official permits, no emergency reporting or substitution for municipal services. |
+| Requirement | Where to demonstrate it | Limit to explain |
+|---|---|---|
+| Individual and organization participation | [Account and roles](auth-setup.md), Organizations, Manage events | Formal and informal groups require approval. An owner confirms consent before direct role assignment. No in-app invitation or acceptance. |
+| Event planning and safety | `EventForm.jsx`, `event-readiness.js`, activity details and administrator review | Permission confirmation is enforced in PostgreSQL. The form checks eligibility, guardian arrangements, contact, access, offline route, first aid, supervision and preparations. Reviewers inspect the text. The system cannot verify facts at the site. |
+| Category-specific plans | Event information and Safety and site care | Cleanup requires segregation and handover. Planting requires tool and seedling care. Recycling requires accepted materials and a responsible recipient. Other activities explain their actual material needs. |
+| Approval before discovery | [Moderation](dashboards.md), Explore activities, review history | Approval covers publication. The host remains responsible for permits, safety and guardian consent. Rescheduling requires a new review. |
+| Open volunteer registration | [Participation](participation.md) and My activities | A saved profile and available capacity are required. Organization membership is optional. Age and consent checks remain with the host. |
+| Inclusion | Public organizer contact, accessibility and offline route | Hosts set aside offline capacity manually. No digital offline roster or automatic reconciliation. |
+| Communication | Participant list, in-app announcements, schedule history and cancellation | Refresh to see another user's updates. No email or push notifications about events. |
+| Documentation | [Completion](completion.md), attendance CSV, optional time, outcome and certificate | Only present volunteers qualify for optional certificates. Reports are host statements. Private images need target-environment verification. External links follow the provider's access rules. |
+| Community suggestions | Location suggestions and administrator review | Approximate public sites, optional consented HTTPS links and human review flags. No automatic hazard detection, event creation or cleanup commitment. |
 
-## Demo acceptance
-
-Use fictional events only, clearly marked as demonstrations. QA Organizer 2 is the administrator; QA Organizer 1 is the individual/organization host. Use separate volunteer accounts. Sign in and review the pending organization, submit an individual event and an organization event, review both, register a volunteer without membership, refresh the host list, then test withdrawal. Verify pending events are not public, capacity is enforced, and unrelated accounts cannot read private participant lists. Use a strong administrator password. Do not represent a fictional event as a real invitation to attend.
-
-## Verification boundary
-
-No database migration is necessary for these form and presentation changes. Nine hosted migrations are preserved. Required participant fields and optional photo-link consent are validated in the client, not new database-enforced requirements. The isolated SQL suite and public browser smoke tests do not establish live authenticated acceptance. Paper research observations and findings remain separate from prototype functionality.
+eClean does not issue government permits, handle emergencies, replace local waste services, process payments or rank volunteers. Use the [fictional demonstration](demo.md) to separate software behavior from research claims.

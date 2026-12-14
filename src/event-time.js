@@ -5,6 +5,11 @@ export function manilaInstant(value) {
   if (!Number.isFinite(date.getTime())) throw new Error('Enter a valid date and time.')
   return date.toISOString()
 }
+const formatter = new Intl.DateTimeFormat('en-PH', {
+  timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short'
+})
+
 export function displayManila(value) {
-  return new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(value))
+  const date = new Date(value)
+  return value && Number.isFinite(date.getTime()) ? formatter.format(date) : 'Date unavailable'
 }

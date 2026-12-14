@@ -1,16 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {availableSections,resolveSection,activityStatus,filterActivityStatus} from '../src/workspace-navigation.js'
+import {isWorkspace,availableSections,resolveSection,activityStatus,filterActivityStatus} from '../src/workspace-navigation.js'
 test('navigation hides privileged destinations for ordinary volunteers',()=>{
  const sections=availableSections()
- assert.equal(sections.length,3)
+ assert.equal(sections.length,6)
+ assert.equal(resolveSection('#event-create',sections),'event-workspace')
+ for(const section of sections) assert.equal(isWorkspace('#'+section.id),true)
+ assert.equal(isWorkspace('#activity/123'),false)
  assert.equal(resolveSection('#admin-workspace',sections),'workspace-overview')
  assert.equal(resolveSection('#participation',sections),'participation')
 })
 test('organizers and administrators have independent navigation permissions',()=>{
  assert.equal(availableSections({organizer:true}).some(s=>s.id==='admin-workspace'),false)
- assert.equal(availableSections({admin:true}).some(s=>s.id==='event-workspace'),false)
- assert.equal(availableSections({organizer:true,admin:true}).length,5)
+ assert.equal(availableSections().some(s=>s.id==='event-workspace'),true)
+ assert.equal(availableSections({organizer:true,admin:true}).length,7)
 })
 test('activity status distinguishes closed, ended and active events',()=>{
  const now=Date.parse('2026-12-10T03:00:00Z')

@@ -1,82 +1,200 @@
-import { useEffect,useState } from 'react'
+import { useEffect, useState } from 'react'
 import Icon from './Icon.jsx'
 import SuggestionDetails from './SuggestionDetails.jsx'
-const metricIcons={organizations:'users',pending_organizations:'users',pending_events:'calendar',pending_suggestions:'pin',completed_events:'check',registered_participations:'users',confirmed_minutes:'clock',upcoming_events:'calendar',certificates:'award'}
+import { MetricSummary, useMetrics } from './Metrics.jsx'
 import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
-import { serviceTime,csvCell } from './records.js'
+import { parseParticipantInstructions, participantFields } from './participant-arrangements.js'
+import { managedOrganizations } from './host-event.js'
+import { eventConflict, reviewNote, suggestionFlags } from './moderation.js'
 
-const labels={organizations:'Approved organizations',pending_organizations:'Organizations awaiting review',pending_events:'Events awaiting review',pending_suggestions:'Suggestions awaiting review',completed_events:'Completed activities',registered_participations:'Active registrations',confirmed_minutes:'Confirmed service time',upcoming_events:'Upcoming activities',certificates:'Certificates'}
-export function Metrics({scope,orgId=null,revision=0}){
- const [state,setState]=useState({data:null,error:''})
- useEffect(()=>{
-  let active=true
-  async function load(){
-   const r=await supabase.rpc('dashboard_metrics',{p_scope:scope,p_org:orgId})
-   if(active)setState({data:r.error?null:r.data,error:r.error?.message||''})
-  }
-  setState({data:null,error:''});load()
-  window.addEventListener('eclean-events-changed',load);window.addEventListener('eclean-participation-changed',load)
-  return()=>{active=false;window.removeEventListener('eclean-events-changed',load);window.removeEventListener('eclean-participation-changed',load)}
- },[scope,orgId,revision])
- if(state.error)return <p className="work-message" role="alert">{state.error}</p>
- if(!state.data)return <p role="status">Loading dashboard totals…</p>
- function download(){
-  const rows=[['Metric','Value'],...Object.entries(state.data).map(([k,v])=>[labels[k]||k,k==='confirmed_minutes'?serviceTime(v):v])]
-  const url=URL.createObjectURL(new Blob(['\uFEFF',rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
-  const a=document.createElement('a');a.href=url;a.download='eclean-'+scope+'-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
- }
- return <><div className="metric-grid">{Object.entries(state.data).map(([k,v])=><div className="metric-card" key={k}><span className="metric-icon"><Icon name={metricIcons[k]} size={20}/></span><span>{labels[k]||k}</span><strong>{k==='confirmed_minutes'?serviceTime(v):v.toLocaleString()}</strong></div>)}</div><button className="secondary-btn" onClick={download}><Icon name="download" size={18}/>Download summary CSV</button></>
+export { Metrics } from './Metrics.jsx'
+
+const queues = {
+  organization: { label: 'Organizations', metric: 'pending_organizations', table: 'organizations', columns: 'id,name,description,created_at' },
+  event: {
+    label: 'Events', metric: 'pending_events', table: 'events',
+    columns: 'id,title,description,creator_id,organization_id,organizations(name),category,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan,created_at'
+  },
+  suggestion: { label: 'Location suggestions', metric: 'pending_suggestions', table: 'location_suggestions', columns: 'id,location,category,description,created_at' },
+  history: { label: 'Review history', table: 'review_history', columns: 'id,target_type,target_label,decision,note,reviewer_id,created_at' }
 }
-export default function AdminDashboard({onReview}){
- const [data,setData]=useState(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0),[tab,setTab]=useState('organization')
- const [page,setPage]=useState(0)
- useEffect(()=>{
-  let active=true
-  async function load(){
-   const results=await Promise.all([
-    supabase.from('organizations').select('id,name,description').eq('review_status','pending').order('created_at').limit(100),
-    supabase.from('events').select('id,title,description,organization_id,organizations(name),category,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan').eq('review_status','pending').eq('lifecycle_status','scheduled').order('created_at').limit(100),
-    supabase.from('location_suggestions').select('id,location,category,description').eq('review_status','pending').order('created_at').limit(100),
-    supabase.from('review_history').select('id,target_type,target_label,decision,note,reviewer_id,created_at').order('created_at',{ascending:false}).range(page*25,page*25+24)
-   ])
-   if(!active)return
-   const failed=results.find(r=>r.error)
-   if(failed){setError(failed.error.message);setData(null)}
-   else{setData({organization:results[0].data,event:results[1].data,suggestion:results[2].data,history:results[3].data});setError('')}
+const pageSize = 10
+
+function EventReview({ event }) {
+  const arrangements = parseParticipantInstructions(event.participant_instructions)
+  const facts = [
+    ['Host', event.organizations?.name || (event.organization_id ? 'Organization' : 'Individual organizer')],
+    ['Activity', event.category], ['Location', event.location], ['Capacity', event.capacity + (event.capacity === 1 ? ' volunteer' : ' volunteers')],
+    ['Start in Manila', displayManila(event.starts_at)], ['End in Manila', displayManila(event.ends_at)],
+    ['Site permission', event.permission_confirmed ? 'Confirmed by organizer' : 'Not confirmed'],
+    ['Supplies and equipment', event.supplies],
+    ...participantFields.map(([key, label]) => [label, arrangements[key] || 'Check the full instructions below'])
+  ]
+  return <>
+    <dl className="review-facts">{facts.map(([label, value]) =>
+      <div key={label}><dt>{label}</dt><dd className="event-instructions">{value}</dd></div>
+    )}</dl>
+    <p className="event-instructions"><strong>Participant instructions</strong><br/>{arrangements.instructions}</p>
+    <p className="event-instructions"><strong>Safety and supervision</strong><br/>{event.safety_plan}</p>
+    <p className="event-instructions">
+      <strong>{event.category === 'Cleanup drive' ? 'Waste handover' : 'Materials and site care'}</strong><br/>{event.waste_handover_plan}
+    </p>
+  </>
+}
+
+function HistoryEntry({ item, userId }) {
+  return <article className="work-card">
+    <div className="section-heading">
+      <h3>{item.target_label}</h3>
+      <span className={'status-tag review-' + item.decision}>{item.decision}</span>
+    </div>
+    <p>{item.target_type} · {displayManila(item.created_at)} · {item.reviewer_id === userId ? 'Reviewed by you' : 'Reviewed by another administrator'}</p>
+    <p className="event-instructions">{item.note || 'No note recorded'}</p>
+    <details><summary>Audit reference</summary><p>Reviewer ID <code>{item.reviewer_id}</code></p></details>
+  </article>
+}
+
+function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
+  const [error, setError] = useState('')
+  const label = item.name || item.title || item.location
+  const conflict = tab === 'event' && eventConflict(item, userId, managed)
+  const started = tab === 'event' && Date.parse(item.starts_at) <= Date.now()
+
+  async function review(e) {
+    e.preventDefault()
+    const decision = e.nativeEvent.submitter?.value
+    if (busy || conflict || !['approved', 'rejected'].includes(decision)) return
+    const form = e.currentTarget
+    const fields = new FormData(form)
+    setError('')
+    let note
+    try {
+      note = reviewNote(decision, fields.get('note'), fields.get('flag') || '')
+    } catch (err) {
+      setError(err.message)
+      form.elements.note.focus()
+      return
+    }
+    if (decision === 'approved' && tab === 'event' && Date.parse(item.starts_at) <= Date.now()) {
+      setError('This activity has already started and cannot be approved.')
+      return
+    }
+    const action = decision === 'approved' ? 'Approve' : 'Reject'
+    if (!window.confirm(action + ' “' + label + '”? This decision will be saved to review history.')) return
+    setBusy(true)
+    try {
+      const result = await supabase.rpc('review_submission', { p_type: tab, p_id: item.id, p_decision: decision, p_note: note })
+      if (result.error) throw result.error
+      onSuccess(label + ' was ' + decision + '.')
+    } catch {
+      setError('Could not confirm this decision. Refresh the queue and check review history before retrying.')
+    } finally {
+      setBusy(false)
+    }
   }
-  load()
-  return()=>{active=false}
- },[revision,page])
- async function review(e,item){
-  e.preventDefault();const form=e.currentTarget;const note=String(new FormData(form).get('note')).trim()
-  const decision=e.nativeEvent.submitter?.value
-  if(!['approved','rejected'].includes(decision))return
-  if(decision==='rejected'&&note.length<3){setError('Provide a rejection reason.');return}
-  setBusy(true);setError('');setMessage('')
-  try{
-   const r=await supabase.rpc('review_submission',{p_type:tab,p_id:item.id,p_decision:decision,p_note:note})
-   if(r.error)throw r.error
-   setMessage('Review recorded.');setRevision(v=>v+1);onReview?.()
-   window.dispatchEvent(new Event('eclean-events-changed'));window.dispatchEvent(new Event('eclean-participation-changed'))
-  }catch(err){setError(err.message||'Review failed.')}finally{setBusy(false)}
- }
- return <section id="admin-workspace" aria-label="Administrator dashboard"><div className="panel-heading"><h2>Administrator dashboard</h2><p>Review submissions and monitor environmental activity across the platform.</p></div>
-  <Metrics scope="admin" revision={revision}/>
-  <div className="workspace-nav review-nav" aria-label="Review queue filters">{[['organization','Organizations'],['event','Events'],['suggestion','Location suggestions'],['history','Review history']].map(([value,label])=><button key={value} aria-pressed={tab===value} className={tab===value?'primary-btn':'secondary-btn'} onClick={()=>setTab(value)}>{label}{value!=='history'&&data?' ('+data[value].length+(data[value].length===100?'+':'')+')':''}</button>)}<button className="secondary-btn" onClick={()=>setRevision(v=>v+1)}>Refresh</button></div>
-  {error&&<p className="work-message" role="alert">{error}</p>}{message&&<p className="work-message" role="status">{message}</p>}
-  {!data?<p className="empty" role="status">{error?'Review workspace unavailable. Use Refresh to retry.':'Loading review workspace…'}</p>:tab==='history'?<>
-  {!data.history.length&&<p>No recorded decisions on this page.</p>}
-  {data.history.map(h=><article className="work-card" key={h.id}><h3>{h.target_label}</h3><p>{h.target_type} · {h.decision} · {displayManila(h.created_at)}</p><p>{h.note||'No note recorded'}</p><small>Reviewer ID: {h.reviewer_id}</small></article>)}
-  <div className="work-actions"><button className="secondary-btn" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page+1}</span><button className="secondary-btn" disabled={data.history.length<25} onClick={()=>setPage(p=>p+1)}>Next</button></div>
-  </>:<>
-  <p>Showing up to 100 pending submissions, oldest first. Review decisions are recorded in the audit history.</p>
-  {!data[tab].length&&<p>No pending submissions.</p>}
-  {data[tab].map(item=><article className="work-card" key={item.id}><h3>{item.name||item.title||item.location}</h3>{tab==='suggestion'?<SuggestionDetails description={item.description}/>:<p>{item.description}</p>}
-   {tab==='event'&&<><p><strong>Host:</strong> {item.organizations?.name||'Individual organizer'}</p><dl className="review-facts"><div><dt>Activity</dt><dd>{item.category}</dd></div><div><dt>Location</dt><dd>{item.location}</dd></div><div><dt>Capacity</dt><dd>{item.capacity}</dd></div><div><dt>Schedule</dt><dd>{displayManila(item.starts_at)} – {displayManila(item.ends_at)}</dd></div></dl>{[['Site permission',item.permission_confirmed?'Confirmed by organizer':'Not confirmed'],['Supplies',item.supplies],['Instructions',item.participant_instructions],['Safety',item.safety_plan],['Waste handover',item.waste_handover_plan]].map(([label,value])=><p key={label} className="event-instructions"><strong>{label}: </strong>{value}</p>)}<small>Administrator approval is not a site permit or safety certification.</small></>}
-   {tab==='suggestion'&&<p>{item.category}</p>}
-   <form className="work-form" onSubmit={e=>review(e,item)}><label>Review note (required for rejection)<textarea name="note" maxLength={1000} placeholder="Administrative reason; do not include sensitive information"/></label><div className="work-actions"><button className="primary-btn" type="submit" value="approved" disabled={busy}>Approve</button><button className="secondary-btn danger-btn" type="submit" value="rejected" disabled={busy}>Reject</button></div></form>
-  </article>)}
-  </>}
- </section>
+
+  return <article className="work-card">
+    <div className="section-heading">
+      <h3>{label}</h3>
+      <span className="status-tag review-pending">Pending review</span>
+    </div>
+    <p className="field-help">Submitted {displayManila(item.created_at)}{tab === 'suggestion' && ' · ' + item.category}</p>
+    {tab === 'suggestion'
+      ? <SuggestionDetails description={item.description}/>
+      : <p className="event-instructions">{item.description}</p>}
+    {tab === 'event' && <EventReview event={item}/>}
+    {conflict ? <p className="notice">You created or manage this event. Another administrator must review it.</p> :
+      <form className="work-form" onSubmit={review}>
+        {tab === 'suggestion' && <label>Flag for review history (optional)
+          <select name="flag" defaultValue="">
+            <option value="">No flag</option>
+            {suggestionFlags.map(flag => <option key={flag}>{flag}</option>)}
+          </select>
+        </label>}
+        <label>Review note (required for rejection)
+          <textarea name="note" maxLength={1000} placeholder="Explain your decision without sharing personal details."/>
+        </label>
+        {started && <p className="notice">The scheduled start has passed. This event cannot be approved.</p>}
+        {error && <p className="work-message" role="alert">{error}</p>}
+        <div className="work-actions">
+          <button className="primary-btn" type="submit" value="approved" disabled={busy || started}>Approve</button>
+          <button className="secondary-btn danger-btn" type="submit" value="rejected" disabled={busy}>Reject</button>
+        </div>
+      </form>}
+  </article>
+}
+
+export default function AdminDashboard({ user, organizations, memberships, onReview }) {
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [tab, setTab] = useState('organization')
+  const [page, setPage] = useState(0)
+  const totals = useMetrics('admin', null, revision)
+  const managed = managedOrganizations(organizations, memberships, user.id)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setRows(null)
+    setError('')
+    async function load() {
+      const { table, columns } = queues[tab]
+      let query = supabase.from(table).select(columns)
+      if (tab !== 'history') query = query.eq('review_status', 'pending')
+      if (tab === 'event') query = query.eq('lifecycle_status', 'scheduled')
+      // Read one lookahead row so an exact multiple of pageSize has no empty next page.
+      const result = await query.order('created_at', { ascending: tab !== 'history' }).order('id')
+        .range(page * pageSize, (page + 1) * pageSize).abortSignal(controller.signal)
+      if (result.error) throw result.error
+      if (controller.signal.aborted) return
+      if (!result.data.length && page > 0) setPage(page - 1)
+      else setRows(result.data)
+    }
+    load().catch(() => { if (!controller.signal.aborted) setError('Unable to load these submissions. Refresh to try again.') })
+    return () => controller.abort()
+  }, [tab, page, revision])
+
+  function recorded(message) {
+    setMessage(message)
+    setRevision(n => n + 1)
+    if (tab === 'organization') onReview?.()
+    if (tab === 'event') window.dispatchEvent(new Event('eclean-events-changed'))
+  }
+
+  return <section id="admin-workspace" aria-label="Administrator dashboard">
+    <div className="panel-heading">
+      <h2>Administrator dashboard</h2>
+      <p>Review submissions before publication. Platform approval does not grant government permission or certify safety. All times are Philippine time.</p>
+    </div>
+    <MetricSummary scope="admin" state={totals}/>
+    <div className="workspace-nav review-nav" role="group" aria-label="Review queue filters">
+      {Object.entries(queues).map(([value, queue]) => <button key={value} disabled={busy} aria-pressed={tab === value}
+        className={tab === value ? 'primary-btn' : 'secondary-btn'}
+        onClick={() => { setTab(value); setPage(0); setMessage('') }}>
+        {queue.label}{totals.data?.[queue.metric] != null && ' (' + totals.data[queue.metric] + ')'}
+      </button>)}
+      <button className="secondary-btn" disabled={busy} onClick={() => { setRevision(n => n + 1); setMessage('') }}>
+        <Icon name="refresh" size={18}/>Refresh
+      </button>
+    </div>
+    {error && <p className="work-message" role="alert">{error}</p>}
+    {message && <p className="work-message" role="status">{message}</p>}
+    {!rows && !error && <p className="empty" role="status">Loading review workspace…</p>}
+    {rows?.length === 0 && <p className="empty">{tab === 'history' ? 'No recorded decisions yet.' : 'No pending submissions.'}</p>}
+    {rows?.length > 0 && <p className="section-heading field-help">
+      {tab === 'history' ? 'Most recent decisions first.' : 'Oldest submissions first. Decisions are recorded in review history.'}
+    </p>}
+    {rows?.slice(0, pageSize).map(item => tab === 'history'
+      ? <HistoryEntry key={item.id} item={item} userId={user.id}/>
+      : <Submission key={item.id} item={item} tab={tab} userId={user.id} managed={managed}
+          busy={busy} setBusy={setBusy} onSuccess={recorded}/>)}
+    {(page > 0 || rows?.length > pageSize) && <div className="work-actions">
+      <button className="secondary-btn" disabled={busy || page === 0} onClick={() => setPage(n => n - 1)}>Previous</button>
+      <span>Page {page + 1}</span>
+      <button className="secondary-btn" disabled={busy || !rows || rows.length <= pageSize} onClick={() => setPage(n => n + 1)}>Next</button>
+    </div>}
+  </section>
 }

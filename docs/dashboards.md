@@ -1,11 +1,19 @@
-# Administration and dashboards (Milestone 6)
+# Review and reporting
 
-The administrator workspace centralizes pending organizations, events and location suggestions. It displays the oldest 100 pending items per queue and paginates review history in groups of 25. Event review includes scheduling, site permission confirmation, participant instructions, safety and waste arrangements. Approval is not a government permit.
+Open **Administration** with a verified platform administrator account. Pending organizations, events and location suggestions appear in separate queues, oldest first. Each page shows up to ten items. **Review history** shows recent decisions first. Refresh before retrying an uncertain decision.
 
-The review RPC validates the administrator role and requires a reason for rejection. Existing direct status updates remain compatible and are logged by database triggers (without a note if none is supplied). Review history is append-only through the client API and visible only to platform administrators. The history starts with this migration; it does not reconstruct previous decisions. Do not put private participant information in notes.
+## Review checklist
 
-Dashboard totals are computed by a server-side function with explicit authorization: volunteer totals for the signed-in person, organization totals for its authorized managers, and platform-wide aggregate totals for administrators. Active registrations are participation records, not unique volunteers. Confirmed service time counts only completed events with present attendance. Summary CSV exports contain counts, not participant personal information.
+1. Check the host, purpose, public meeting point, Manila schedule and capacity. Review eligibility, guardian arrangements, supplies, public contact, accessibility, offline arrangements, first aid and supervision. Older events may contain these in free text.
+2. Check site permission, safe access, weather decisions, protective equipment, hazard referral and the category-specific handover or site plan. Decline an incomplete submission and explain what should change. Approval authorizes publication only. The organizer remains responsible for permissions and site safety.
+3. Ask another administrator to review an event you created or manage. A schedule that has already started cannot be approved.
+4. For location suggestions, use **Duplicate**, **Misleading**, **Potential hazard** or **Privacy concern** if appropriate. These are human judgments saved as prefixes in review notes. They do not automatically reject a suggestion or detect hazards.
+5. Confirm the action and check history. Rejections require an explanation. Omit private details from notes. Submitters can see status, while decision notes remain administrator-only.
 
-The hosted migration was applied and verified on the dedicated eClean project on December 10, 2026. Its exact SQL is recorded in `supabase/migrations/20261210022040_eclean_06_admin_dashboard.sql`. Use only the versioned migrations for fresh databases; the schema candidate is retained as historical reference. Hosted dashboard regression tests passed with rollback-only fixtures; the security advisor reported no findings. No platform administrator is created automatically.
+The review RPC validates administrator access and rejection reasons. On hosted migration 09 a legacy direct update can bypass the reason check, and a former organizer who is also an administrator can lose the manager-based self-review restriction. [Candidate 10](database-design.md) addresses both at the database layer. History covers decisions recorded since migration 06.
 
-Test browser navigation, review queues, note rendering, report downloads and role switching with fictional accounts before production use. Authentication email delivery and live Data API integration are still pending.
+## Read the numbers
+
+`dashboard_metrics` returns aggregates for the signed-in volunteer, one authorized organization or the whole platform for administrators. Pending counts are separate from the displayed page size. Active registrations count rows still marked registered, including past events. A volunteer can have more than one registration. Confirmed service minutes count present attendance on completed events. When totals fail to load, retry instead of interpreting the error as zero.
+
+**Download summary CSV** exports aggregates. Participant and attendance CSV files are separate host records and must remain private.

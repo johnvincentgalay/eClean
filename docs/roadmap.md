@@ -1,38 +1,22 @@
-# Development roadmap
+# Prototype roadmap
 
-## Prototype objective
+## Demonstrate first
 
-Demonstrate a working cleanup-drive coordination system in which individuals or organizations can create activities, administrators can review them, and users can register as volunteers.
+Run the [two hosting journeys](demo.md) using fictional accounts. Show a pending submission, a separate administrator's review, public discovery, nonmember registration and the host's private roster. Follow with an announcement, withdrawal, reschedule and cancellation. Use a separate ended event for attendance, outcomes and an optional certificate.
 
-## Core acceptance workflow
+## Before hosted acceptance
 
-1. **Individual account:** sign up, sign in and save a display name.
-2. **Organization:** register any organization; an administrator reviews it; an approved owner can add members and assign organizer roles.
-3. **Event creation:** an individual creates an event under their own account, or an approved organization owner/organizer creates one for that organization. The organizer confirms any required site-owner/barangay permission, safe site access, weather checks, supervision, appropriate protective equipment, hazardous-waste referral and waste segregation/handover arrangements.
-4. **Event review:** every new event is submitted as pending. The administrator can review the organizer's safety and waste-readiness confirmations alongside the event details. Only an administrator can approve or reject it.
-5. **Public discovery:** approved events appear in the public directory.
-6. **Volunteer registration:** a signed-in user registers directly for an approved event without joining its host organization. Registration is automatic while capacity remains; users can withdraw before the event starts.
-7. **Host management:** the event host sees the participant list and can publish in-app announcements, reschedule or cancel the event.
-8. **Demonstration:** verify the full workflow with separate individual-host, organization-host, volunteer and administrator accounts.
+- Compare the [recorded baseline](hosted-baseline.md) with the actual Supabase migration list and active Cloudflare build.
+- Verify recovery before any hosted SQL change. Review [candidate 10](database-design.md) for stricter moderation, insert compatibility, input constraints and aggregate availability. The frontend supports the existing nine migrations with the availability option off.
+- Verify Auth URLs, confirmation delivery, test credentials and strong administrator access. Check the provider's password-protection settings. Password recovery remains deferred until a safe redirect and reset flow can be tested.
+- Run [release checks](release.md), verify the deployed commit and repeat the role-based demonstration on that deployment. Report hosted evidence separately from isolated checks.
 
-## Supporting features
+## Decisions and limitations
 
-- Attendance and optional service-minute records.
-- Event completion summaries and optional certificates.
-- Private before-and-after evidence, subject to authenticated browser/API verification.
-- Moderated suggestions for possible activity locations.
+- **Organization consent.** Current owners confirm consent and add a member by account ID. A later invitation system would need owner-only issuance, recipient acceptance or rejection, cancellation and atomic role changes.
+- **Offline participation.** Organizers provide a contact route and allocate offline places themselves. A future roster needs minimal private data, duplicate protection and one capacity check across online and offline places.
+- **Editing.** Rescheduling triggers review. A rejected event can be copied for a new submission. Broader changes to published content would require reviewed versions and clear notice to existing registrants.
+- **Evidence.** Keep private draft uploads optional until authenticated transfers pass on the intended deployment. External photo links remain supported.
+- **Scale.** The prototype targets a small academic demonstration. Check provider row limits on unpaginated directory and volunteer queries before increasing the dataset.
 
-## Deliberately out of scope for this prototype
-
-- Gamification, points, badges and competitive leaderboards.
-- Payments, email sending, push notifications and external government integrations.
-- Official permit issuance, hazardous-waste handling instructions or replacing barangay/city waste services.
-- Large-scale analytics and production-grade operational monitoring.
-
-## Release gates
-
-- Frontend tests and production build pass.
-- Database authorization tests cover both individual and organization hosts.
-- Hosted development migration history matches the repository.
-- Browser verification uses separate test accounts and confirms that pending events remain private, approved events are public, volunteers can register without membership, hosts can see only their own participants, and required organizer readiness confirmations are saved and displayed.
-- No real participant data or production secrets are used during prototype testing.
+Payments, competitive rewards, emergency response, official permits and replacing municipal services are outside this prototype.

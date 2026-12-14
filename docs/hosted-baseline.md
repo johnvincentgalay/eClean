@@ -1,18 +1,8 @@
 # Hosted development baseline
 
-## Project
+## Verified on 13 December 2026
 
-- Supabase project: `eClean`
-- Reference: `wxzftqbwjiwzeltgrkfk`
-- Region: Singapore (`ap-southeast-1`)
-- Status at verification: `ACTIVE_HEALTHY`
-- PostgreSQL: 17.12
-
-This is the dedicated eClean development project. No other Supabase project was modified.
-
-## Hosted migration history
-
-The hosted project reports nine applied migrations:
+The dedicated eClean Supabase project is `wxzftqbwjiwzeltgrkfk`. The 10 December baseline reported Singapore (`ap-southeast-1`), `ACTIVE_HEALTHY` and PostgreSQL 17.12. The 13 December inspection confirmed these nine migration records against [repository history](../supabase/migrations).
 
 1. `20261210021103_eclean_01_auth_organizations`
 2. `20261210021105_eclean_02_events`
@@ -24,20 +14,14 @@ The hosted project reports nine applied migrations:
 8. `20261210070311_eclean_08_private_media`
 9. `20261210074920_eclean_09_individual_event_hosts`
 
-The migration list was read directly from Supabase on 2026-12-10. Migration 9 is already applied; never reapply it. PR #14 restores the exact migration 8 file to repository history and adds migration 9 plus the matching application changes and regression tests.
+Earlier [PR #14](https://github.com/johnvincentgalay/eClean/pull/14) restored migration 08 to repository history and paired migration 09 with individual hosting. Its recorded frontend, database and public browser jobs passed at that stage.
 
-## Current application and account state
+All 13 public application tables had row-level security enabled. The private `eclean-event-evidence` bucket had read, insert and delete policies, a 5 MiB limit and JPEG, PNG and WebP types. The four designated QA accounts were confirmed with profiles. Only QA Organizer 2 had administrator status among those accounts. The inspection found no approved upcoming events.
 
-- The public application tables inspected have row-level security enabled.
-- Four QA profiles were provisioned. QA Organizer 2 was promoted to administrator with the owner's explicit approval. The existing organization is awaiting review; complete the actual create → approve → publish → register workflow in the browser.
-- Cloudflare has an `eclean` Worker with static assets and an enabled Workers subdomain: [eClean prototype](https://eclean.johnvincent-galay.workers.dev). The deployment record is successful; HTTP-level browser verification is still pending.
+The [Cloudflare Worker](https://eclean.johnvincent-galay.workers.dev) responded with HTTPS 200, a content security policy and a noindex directive. Deployment and build records linked version `b4d78a79-d085-4549-95cb-ff28e9fde106` at 100% traffic to [main commit 3bfdea4](https://github.com/johnvincentgalay/eClean/commit/3bfdea4017f17a0c732e8408b9c5419b745e0581). These observations describe the earlier deployment.
 
-## Verification boundary
+## Remaining checks
 
-- PR #14's latest recorded GitHub Actions run completed successfully: frontend validation, database authorization and browser smoke jobs all passed.
-- The isolated PostgreSQL suite covers authorization, event lifecycle, volunteer registration, completion, dashboards, optional records, private evidence metadata and individual event hosting.
-- Isolated SQL tests do not prove live Auth/PostgREST behavior, simultaneous browser registrations or actual Storage uploads/downloads.
-- The private event-evidence bucket is private. Its optional direct-upload UI and authenticated transfer workflow are not required for the core prototype demonstration and need separate verification before use.
-- Do not enter real participant data during prototype testing.
+Hosted QA passwords and a recoverable backup were unavailable for verification. The Auth advisor flagged disabled leaked-password protection. Review password safeguards and use a strong administrator password before testing. Confirm email delivery, authenticated workflows and Storage transfers on the target deployment separately.
 
-For frontend development, copy `.env.example` to `.env.local` and use only the development project's API URL and publishable key. Never expose secret/service-role keys.
+Do not replay migrations 01–09, apply the historical `supabase/schema` drafts or merge draft PR #13 to install private storage. [Candidate 10](../supabase/candidates) is outside hosted migration history. Follow the [release procedure](release.md) before applying any change. The audit made no hosted data or schema changes.

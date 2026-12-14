@@ -1,29 +1,52 @@
-# eClean development release
+# Testing and release guide
 
-## Hosting
+Start from the current upstream `main`. Compare the proposed branch with open pull requests and review [the audit](system-audit.md). Keep hosted Auth, database and storage access out of CI. See [verification](verification.md) for the results of this revision.
 
-Use the existing eClean Cloudflare Worker connected to johnvincentgalay/eClean. Do not create a duplicate Pages project. This is a development preview; noindex discourages indexing but does not restrict access. Do not submit real participant data until acceptance checks pass.
+## Check a clean checkout
 
-Workers Builds settings (Settings > Build):
-- Production branch: main
-- Build command: node scripts/check-release-config.mjs && npm run build
-- Deploy command: npx --yes wrangler@4.172.1 deploy --name eclean --assets ./dist --compatibility-date 2026-12-07
-- Root directory: repository root
-- Preview builds: disabled during initial testing
-- NODE_VERSION: 22 (or a supported Node 22 LTS build image)
-- VITE_SUPABASE_URL: https://wxzftqbwjiwzeltgrkfk.supabase.co
-- VITE_SUPABASE_PUBLISHABLE_KEY: the dedicated project's active sb_publishable_ key. Never use a database password, secret key or service-role JWT. These variables are build-time values, not Worker runtime bindings.
+Use Node 22.12 or newer and a checkout without hosted Vite settings for the public browser suite. The [workflow](../.github/workflows/ci.yml) specifies the pinned test runner. Use Chromium installed through Playwright or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a compatible local executable.
 
-The deploy command explicitly selects the compiled static assets directory instead of relying on automatic framework detection. Confirm the existing Worker's configuration and build log before changing commands. The repository uses hash navigation; no server-side routing or Worker handler is required. The generated dist/_headers file is supported by Workers Static Assets. Enable the existing workers.dev route in Settings > Domains & Routes for a test release if desired; verify the actual URL and response headers. Disable automatic builds until the release PR passes; enable a deliberate deployment only after settings are complete.
+```sh
+npm ci
+npm audit --audit-level=high
+npm test
+npm run build
+npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+npx playwright install chromium
+npx playwright test --config browser/playwright.config.mjs
+```
 
-The earlier Pages API creation failed with a Git installation error; the user subsequently created a Worker in another Cloudflare account. The correct Cloudflare account was subsequently connected, and the guarded build and compatibility-date deployment commands were applied on December 10, 2026. Verify the resulting deployment before release. The screenshot identifies eclean.johnvincent-galay.workers.dev as the intended URL; public availability is not verified.
+Run the authenticated suite on Linux x86-64 as an ordinary user with PostgreSQL server and client tools, Bash, curl, tar, xz, OpenSSL and sha256sum installed.
 
-Before signup testing, configure Supabase Authentication URL Configuration to the actual HTTPS preview URL and only explicitly approved redirect URLs. Do not disable email verification merely to bypass a test issue. A real administrator is appointed only after a verified individual account exists; do not create default passwords or auto-promote a user.
+```sh
+PATH="$(pg_config --bindir):$PATH" bash browser/isolated.sh
+```
 
-## Verification
+The script starts a disposable PostgreSQL cluster, Supabase Auth and PostgREST. It verifies downloaded archives, creates fictional users with temporary credentials and routes the browser's test requests to loopback. It cannot verify hosted redirects, email delivery or Storage transfers. Inspect screenshots in `browser-results/`. Check the [private media procedure](private-media.md) separately.
 
-CI runs Node tests, the production demo build, isolated database regression tests and Chromium public-site smoke tests at 320, 375, 768, 1024 and 1440 pixels. The browser job intentionally has no live database credentials. Review screenshots, confirm keyboard focus and perform role-specific authenticated tests against the hosted preview before approving production use.
+For SQL regression tests, follow the database job in the workflow using a **fresh, isolated local PostgreSQL cluster** and the database `eclean_test`. The bootstrap creates test roles, a minimal Auth schema and Storage metadata. Never run it on a linked Supabase project. Apply the timestamped migrations in order, run the baseline suites including `registration-lifecycle.sql`, then run `bash tests/db/concurrency.sh` against that same test database. Rehearse candidate 10 separately and run `tests/db/review-availability.sql` afterward.
 
-Live acceptance gates: anonymous directory via Data API; signup/confirmation/sign-in/sign-out; volunteer profile; organization approval and membership; event creation with required site permission and safety/waste-readiness confirmations; administrator review of those confirmations; registration/capacity/withdrawal; announcements; reschedule/cancel; attendance/completion; reports/CSV/printing; admin review history; authorization isolation; responsive authenticated screens. Test with fictional records only. Optional certificate/service-hour refinements are implemented. Direct private photo upload UI remains deferred; the storage schema is present.
+## Before changing the hosted database
 
-All nine hosted migrations are recorded in GitHub. Do not rerun them. QA Organizer 2 is provisioned as the test administrator; live authenticated acceptance is still required.
+1. Verify the project reference, actual migration history and schema against the [hosted baseline](hosted-baseline.md). Record pre-change counts and integrity checks without personal data.
+2. Verify a recoverable backup or record explicit authorization for an exception. Stop if neither is available.
+3. Rehearse the exact candidate SQL on an isolated copy with representative fictional legacy rows. Verify the currently deployed frontend, affected policies, functions, prior records and regression suites.
+4. With authorization, apply only the missing reviewed migration once. Never reset hosted data or replay recorded files.
+5. Confirm the new history entry, compare existing rows and access restrictions, and test both old and new clients. Record the exact applied SQL under its actual timestamp in `supabase/migrations`. Retire its candidate copy and update CI so it runs once.
+
+## Cloudflare Workers
+
+Use the existing `eclean` Worker linked to `johnvincentgalay/eClean`. Confirm the actual build settings before release. The documented configuration uses repository root, production branch `main`, supported Node 22 LTS and static assets from `dist`.
+
+| Setting | Value |
+|---|---|
+| Build | `node scripts/check-release-config.mjs && npm run build` |
+| Deploy | `npx --yes wrangler@4.172.1 deploy --name eclean --assets ./dist --compatibility-date 2026-12-07` |
+| Public Supabase URL | `https://wxzftqbwjiwzeltgrkfk.supabase.co` |
+| Public key | Active project publishable key in `VITE_SUPABASE_PUBLISHABLE_KEY` |
+
+Supply `VITE_SUPABASE_URL` and the key as **build-time** settings. Leave optional features off until their [prerequisites](auth-setup.md) are met. Confirm that `dist/_headers` enforces the expected content security policy. The noindex directive does not restrict access.
+
+## Hosted acceptance
+
+Merge only an authorized, verified branch with no conflicts. Check the resulting `main` workflow, identify the active Worker version and match its build commit to that exact revision. Verify [the deployed site](https://eclean.johnvincent-galay.workers.dev), response headers and anonymous directory. Use secure fictional accounts for sign-up, confirmation, sign-in, profile creation, the [demo journeys](demo.md), access denials, exports and sign-out. Check mobile, desktop, keyboard and recovery paths. Record the tested revision and unresolved checks without exposing credentials or private data.
