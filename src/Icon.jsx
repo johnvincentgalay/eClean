@@ -1,5 +1,11 @@
 // Consistent, dependency-free outline icons. Always paired with visible text.
 const paths={
+ person:<><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></>,
+ back:<path d="M21 12H4m6-6-6 6 6 6"/>,
+ menu:<path d="M3 6h18M3 12h18M3 18h18"/>,
+ close:<path d="m6 6 12 12M6 18 18 6"/>,
+ plus:<path d="M5 12h14M12 5v14"/>,
+
  leaf:<><path d="M20 4c-9 0-15 4-15 11a5 5 0 0 0 5 5c7 0 10-8 10-16Z"/><path d="M3 21 15 9"/></>,
  cleanup:<><path d="m14 3 7 7-3 3-7-7M12 7l-8 8 5 5 8-8M4 15l-2 5 5 2 2-2"/></>,
  tree:<><path d="m12 3 5 6h-3l5 6h-5l5 4H5l5-4H5l5-6H7l5-6ZM12 19v3"/></>,

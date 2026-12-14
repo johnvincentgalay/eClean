@@ -1,123 +1,225 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
-import { categories } from './events.js'
-import { ParticipantManager } from './Participation.jsx'
+import { displayManila } from './event-time.js'
+import { eventSchedule, managedOrganizations, manilaInput, readEventDraft, revisionDraft, saveEventDraft } from './host-event.js'
+import { activityStatus } from './workspace-navigation.js'
+import EventForm from './EventForm.jsx'
+import ParticipantManager from './ParticipantManager.jsx'
 import { CompletionManager } from './Completion.jsx'
 import { Metrics } from './Dashboards.jsx'
-import { manilaInstant, displayManila } from './event-time.js'
-import { buildEventReadiness, readinessChecks } from './event-readiness.js'
-import { participantFields, participantInstructions } from './participant-arrangements.js'
+import Icon from './Icon.jsx'
 
-const fields = [
-  ['title','Event title',3,150],['description','Description',10,2000],
-  ['location','Public meeting location',3,250],['supplies','Supplies provided / what to bring',3,1500],
-  ['participant_instructions','Participant instructions',3,450],['safety_plan','Public safety arrangements',10,800],
-  ['waste_handover_plan','Waste handover arrangements (or why not applicable)',3,1200]
-]
-const columns='id,organization_id,creator_id,title,category,description,location,starts_at,ends_at,capacity,review_status,lifecycle_status'
-export default function EventWorkspace({ organizations, memberships, user }) {
-  const [events,setEvents]=useState([])
-  const [error,setError]=useState('')
-  const [message,setMessage]=useState('')
-  const [busy,setBusy]=useState(false)
-  const [revision,setRevision]=useState(0)
-  const [hostType,setHostType]=useState('individual')
-  const [view,setView]=useState('list')
-  const [loaded,setLoaded]=useState(false)
-  const eligible=organizations.filter(o=>o.review_status==='approved' && (o.created_by===user.id || memberships.some(m=>m.organization_id===o.id && m.user_id===user.id && m.role==='organizer')))
-  const ids=eligible.map(o=>o.id)
-  useEffect(()=>{const refresh=()=>setRevision(n=>n+1);window.addEventListener('eclean-events-changed',refresh);return()=>window.removeEventListener('eclean-events-changed',refresh)},[])
-  useEffect(()=>{
-    let active=true
-    async function load(){
-      const result=await supabase.from('events').select(columns).order('starts_at')
-      if(!active)return
-      if(result.error)setError(result.error.message)
-      else {setEvents(result.data);setLoaded(true)}
+// Migration 09 adds a second FK to events. Use the event-only FK for both host types.
+const columns = 'id,organization_id,title,category,location,starts_at,ends_at,capacity,review_status,lifecycle_status,registrants:event_registrations!event_registrations_event_id_fkey(count)'
+
+export default function EventWorkspace({ organizations, memberships, user, create = false }) {
+  const eligible = managedOrganizations(organizations, memberships, user.id)
+  const [message, setMessage] = useState('')
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('all')
+  const [events, setEvents] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const orgIds = eligible.map(org => org.id).join(',')
+
+  useEffect(() => {
+    const refresh = () => setRevision(n => n + 1)
+    window.addEventListener('eclean-events-changed', refresh)
+    return () => window.removeEventListener('eclean-events-changed', refresh)
+  }, [])
+
+  useEffect(() => {
+    if (create) return
+    const controller = new AbortController()
+    const signal = controller.signal
+    async function load() {
+      setLoading(true)
+      setFailed(false)
+      try {
+        const own = 'and(organization_id.is.null,creator_id.eq.' + user.id + ')'
+        const scope = orgIds ? own + ',organization_id.in.(' + orgIds + ')' : own
+        const rows = []
+        do {
+          const result = await supabase.from('events').select(columns, { count: 'exact' }).or(scope)
+            .eq('registrants.status', 'registered').order('created_at', { ascending: false }).order('id')
+            .range(rows.length, rows.length + 99).abortSignal(signal)
+          if (signal.aborted) return
+          if (result.error) throw result.error
+          rows.push(...result.data)
+          if (!result.data.length || rows.length >= result.count || result.count == null) break
+        } while (true)
+        setEvents(rows)
+      } catch {
+        if (!signal.aborted) {
+          setFailed(true)
+          setEvents(null)
+        }
+      } finally {
+        if (!signal.aborted) setLoading(false)
+      }
     }
     load()
-    return()=>{active=false}
-  },[revision,user.id])
-  async function mutate(operation,success,onSuccess){
-    setBusy(true);setError('');setMessage('')
-    try{
-      const result=await operation()
-      if(result.error)throw result.error
-      onSuccess?.();setMessage(success);setRevision(n=>n+1)
-      window.dispatchEvent(new Event('eclean-events-changed'))
-    }catch(err){setError(err.message||'Event request failed.')}
-    finally{setBusy(false)}
+    return () => controller.abort()
+  }, [create, user.id, orgIds, revision])
+
+  function created() {
+    setQuery('')
+    setStatus('all')
+    setMessage('Event submitted for review. It will appear publicly after approval.')
+    window.dispatchEvent(new Event('eclean-events-changed'))
+    if (window.location.hash === '#event-create') window.location.hash = '#event-workspace'
   }
-  function create(e){
-    e.preventDefault()
-    const element=e.currentTarget
-    const form=new FormData(element)
-    mutate(()=>{
-      const starts_at=manilaInstant(String(form.get('start')))
-      const ends_at=manilaInstant(String(form.get('end')))
-      if(ends_at<=starts_at)throw new Error('End time must be after start time.')
-      const selectedHost=String(form.get('host_type')||'individual')
-      const organizationId=selectedHost==='organization'?String(form.get('org')||''):null
-      if(!['individual','organization'].includes(selectedHost))throw new Error('Choose an event host.')
-      if(selectedHost==='organization'&&!ids.includes(organizationId))throw new Error('Choose an approved organization that you manage.')
-      const values=Object.fromEntries(fields.map(([key])=>[key,String(form.get(key)).trim()]))
-      values.participant_instructions=participantInstructions(form,values.participant_instructions)
-      const readiness=buildEventReadiness({
-        permissionConfirmed:form.has('permission'),
-        checks:Object.fromEntries(readinessChecks.map(check=>[check.name,form.has(check.name)])),
-        safetyPlan:values.safety_plan,
-        wasteHandoverPlan:values.waste_handover_plan
-      })
-      return supabase.from('events').insert({...values,...readiness,organization_id:organizationId,category:form.get('category'),starts_at,ends_at,capacity:Number(form.get('capacity'))}).select('id').single()
-    },'Event submitted for review.',()=>{element.reset();setHostType('individual');setView('list')})
-  }
-  function reschedule(e,event){
-    e.preventDefault()
-    const form=new FormData(e.currentTarget)
-    mutate(()=>supabase.from('events').update({starts_at:manilaInstant(String(form.get('start'))),ends_at:manilaInstant(String(form.get('end'))),review_status:'pending'}).eq('id',event.id).select('id').single(),'New schedule submitted for review.')
-  }
-  const own=events.filter(e=>e.organization_id===null?e.creator_id===user.id:ids.includes(e.organization_id))
+
+  const host = event => event.organization_id ? eligible.find(org => org.id === event.organization_id)?.name : 'Individual host'
+  const visible = (events || []).filter(event => {
+    const state = event.lifecycle_status === 'scheduled' ? event.review_status : event.lifecycle_status
+    return (status === 'all' || status === state) &&
+      [event.title, event.location, event.category, host(event)].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  })
+
   return <section id="event-workspace" aria-label="Event management">
-    <div className="panel-heading"><p className="eyebrow">HOST WORKSPACE</p><h2>Manage environmental events</h2><p>Plan activities, review their status and manage participants.</p></div><div className="section-switch" aria-label="Event workspace view"><button type="button" aria-pressed={view==='list'} onClick={()=>setView('list')}>My events</button><button type="button" aria-pressed={view==='create'} onClick={()=>setView('create')}>Create an event</button></div>
-    {error&&<p className="work-message" role="alert">{error}</p>}{message&&<p className="work-message" role="status">{message}</p>}
-    <div hidden={view!=='list'}>
-    {eligible.map(org=><article className="work-card" key={org.id}><h3>{org.name} · Activity overview</h3><Metrics scope="organization" orgId={org.id} revision={revision}/></article>)}
+    <div className="panel-heading">
+      <div className="section-heading">
+        <h2>{create ? 'Create an event' : 'My events'}</h2>
+        {create ? <a href="#event-workspace" className="secondary-btn">Back to my events</a>
+          : <a href="#event-create" className="primary-btn" onClick={() => setMessage('')}>Create an event</a>}
+      </div>
+      <p>{create ? 'Host individually or on behalf of an approved organization.' : 'Check review decisions, coordinate volunteers and record event outcomes.'}</p>
     </div>
-    <article className="work-card event-create-card" hidden={view!=='create'}>
-      <h3>Submit a new event</h3><p>All submissions require administrator review. You can host an activity as an individual or through an approved organization. Enter public-facing details only; do not enter participant contacts or private information.</p>
-      {!eligible.length&&<p className="notice">You can create an individual event now. To host under an organization, first register it and wait for administrator approval.</p>}
-      <form onSubmit={create} className="work-form event-create-form">
-        <fieldset className="form-section"><legend>1. Event information</legend><div className="form-fields">
-        <label>Event host<select name="host_type" value={hostType} onChange={e=>setHostType(e.target.value)}><option value="individual">Myself (individual)</option>{eligible.length>0&&<option value="organization">An organization I manage</option>}</select></label>
-        {hostType==='organization'&&<label>Host organization<select name="org" required defaultValue=""><option value="" disabled>Choose an organization</option>{eligible.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
-        <label>Activity type<select name="category">{categories.map(c=><option key={c}>{c}</option>)}</select></label>
-        {fields.slice(0,3).map(([key,label,min,max])=><label key={key}>{label}{key==='title'||key==='location'?<input name={key} minLength={min} maxLength={max} required/>:<textarea name={key} minLength={min} maxLength={max} required/>}</label>)}
-        <div className="form-two"><label>Start (Philippine time)<input name="start" type="datetime-local" required/></label><label>End (Philippine time)<input name="end" type="datetime-local" required/></label></div>
-        <label>Volunteer capacity<input name="capacity" type="number" min="1" max="10000" required/></label>
-        </div></fieldset>
-        <fieldset className="form-section"><legend>2. Participant arrangements</legend><div className="form-fields"><p className="field-help">Provide practical details for volunteers. Offline registration is coordinated directly with the organizer.</p>
-        {fields.slice(3,5).map(([key,label,min,max])=><label key={key}>{label}<textarea name={key} minLength={min} maxLength={max} required/></label>)}
-        {participantFields.map(([key,label,min,max,hint])=><label key={key}>{label}<textarea name={key} minLength={min} maxLength={max} placeholder={hint} required/></label>)}</div></fieldset>
-        <fieldset className="form-section"><legend>3. Safety and waste management</legend><div className="form-fields">{fields.slice(5).map(([key,label,min,max])=><label key={key}>{label}<textarea name={key} minLength={min} maxLength={max} required/></label>)}
-        <div className="readiness-panel">
-          <strong>Safety and waste-readiness checklist</strong>
-          <p>These confirmations are saved with the event submission and shown to the administrator and volunteers. Never ask untrained volunteers to enter unsafe areas or handle hazardous waste.</p>
-          {readinessChecks.map(check=><label className="check-line" key={check.name}><input type="checkbox" name={check.name} required/>{check.label}</label>)}
-        </div>
-        <label className="check-line"><input type="checkbox" name="permission" required/> I have obtained any site-owner or barangay permission required, or confirmed that no additional permission is required.</label>
-        </div></fieldset>
-        <div className="form-submit"><p className="field-help">Your activity will be published only after administrator approval.</p><button className="primary-btn" disabled={busy}>{busy?'Submitting…':'Submit event for review'}</button></div>
-      </form>
-    </article>
-    <div hidden={view!=='list'}><div className="section-heading"><h3>My submitted events</h3><span className="count">{own.length} events</span></div>
-    {!loaded?<p role="status">{error?'Unable to load events.':'Loading events…'}</p>:!own.length&&<div className="empty directory-empty"><strong>No events yet</strong><p>Create your first environmental activity to get started.</p><button className="primary-btn" onClick={()=>{setView('create');requestAnimationFrame(()=>document.querySelector('.event-create-card input')?.focus())}}>Create an event</button></div>}
-    {own.map(event=><article className="work-card" key={event.id}><div className="section-heading"><h3>{event.title}</h3><span className={"status-tag review-"+event.review_status}>{event.review_status}</span></div><p>{event.organization_id?'Organization-hosted event':'Individually hosted event'} · {displayManila(event.starts_at)} – {displayManila(event.ends_at)}</p><p>{event.location} · {event.lifecycle_status}</p>
-      {event.lifecycle_status==='scheduled'&&<><details><summary>Reschedule (requires review again)</summary><form className="work-form" onSubmit={e=>reschedule(e,event)}><label>New start (Philippine time)<input type="datetime-local" name="start" required/></label><label>New end (Philippine time)<input type="datetime-local" name="end" required/></label><button className="primary-btn" disabled={busy}>Submit new schedule</button></form></details>
-        <button className="secondary-btn danger-btn" disabled={busy} onClick={()=>{if(window.confirm('Cancel this event? This cannot be undone.'))mutate(()=>supabase.from('events').update({lifecycle_status:'canceled'}).eq('id',event.id).select('id').single(),'Event canceled.')}}>Cancel event</button></>}
-      <ParticipantManager event={event} />
-      <CompletionManager event={event} />
-    </article>)}
-    </div>
+    {create ? <EventForm userId={user.id} eligible={eligible} onCreated={created}/> : <>
+      {message && <p className="work-message" role="status">{message}</p>}
+      <div className="filters">
+        <label>Search my events<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Title, host, activity or location"/></label>
+        <label>Event status<select value={status} onChange={e => setStatus(e.target.value)}>
+          <option value="all">All events</option>
+          <option value="pending">Pending review</option>
+          <option value="approved">Approved (not completed)</option>
+          <option value="rejected">Rejected</option>
+          <option value="completed">Completed</option>
+          <option value="canceled">Canceled</option>
+        </select></label>
+      </div>
+      <div className="section-heading">
+        <span className="count" role="status">{loading ? 'Loading events…' : events && visible.length + (visible.length === 1 ? ' event' : ' events')}</span>
+        <button className="secondary-btn" disabled={loading} onClick={() => { setMessage(''); setRevision(n => n + 1) }}>
+          <Icon name="refresh" size={17}/>Refresh events
+        </button>
+      </div>
+      {failed && <p className="work-message" role="alert">Could not load your events. Check your connection and refresh events.</p>}
+      {!!events && !visible.length && <div className="empty directory-empty">
+        {!events.length ? <><strong>No events yet</strong><p>Choose Create an event to start planning your first activity.</p></>
+          : <><strong>No matching events</strong><button className="secondary-btn" onClick={() => { setStatus('all'); setQuery('') }}>Clear filters</button></>}
+      </div>}
+      {visible.map(event => <HostEvent key={event.id} event={event} host={host(event)} userId={user.id} revision={revision}/>)}
+      {eligible.map(org => <OrganizationSummary key={org.id} org={org}/>)}
+    </>}
   </section>
 }
 
+function OrganizationSummary({ org }) {
+  const [open, setOpen] = useState(false)
+  return <details className="work-card" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>{org.name} · Activity overview</summary>
+    {open && <Metrics scope="organization" orgId={org.id}/>}
+  </details>
+}
+
+function HostEvent({ event, host, userId, revision }) {
+  const [count, setCount] = useState(event.registrants?.[0]?.count ?? 0)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const status = activityStatus(event)
+  const scheduled = event.lifecycle_status === 'scheduled'
+  useEffect(() => setCount(event.registrants?.[0]?.count ?? 0), [event])
+
+  async function update(changes, success) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      const result = await supabase.from('events').update(changes).eq('id', event.id)
+        .eq('starts_at', event.starts_at).eq('ends_at', event.ends_at)
+        .eq('review_status', event.review_status).select('id').single()
+      if (result.error) throw result.error
+      setMessage(success)
+      window.dispatchEvent(new Event('eclean-events-changed'))
+    } catch {
+      setError('Could not update this event. Refresh events to check its status and your access.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function reschedule(e) {
+    e.preventDefault()
+    try {
+      const schedule = eventSchedule(new FormData(e.currentTarget), event)
+      update({ ...schedule, review_status: 'pending' }, 'New schedule submitted for review.')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  function cancel() {
+    if (window.confirm('Cancel “' + event.title + '”? Participants will see the cancellation. This cannot be undone.')) {
+      update({ lifecycle_status: 'canceled' }, 'Event canceled.')
+    }
+  }
+
+  async function revise() {
+    if (Object.keys(readEventDraft(userId)).length && !window.confirm('Replace your existing draft with this event?')) return
+    setBusy(true)
+    setError('')
+    try {
+      const { data, error } = await supabase.from('events')
+        .select('description,supplies,participant_instructions,safety_plan,waste_handover_plan')
+        .eq('id', event.id).eq('review_status', 'rejected').eq('lifecycle_status', 'scheduled').single()
+      if (error) throw error
+      const saved = saveEventDraft(userId, revisionDraft({ ...event, ...data }))
+      if (saved) window.location.hash = '#event-create'
+      else setError('Draft storage is unavailable. Create a new event and enter the revised details.')
+    } catch {
+      setError('Could not copy the submission. Refresh events and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <article className="work-card">
+    <div className="section-heading">
+      <h3>{event.title}</h3>
+      <div className="record-status">
+        {scheduled && <span className={'status-tag review-' + event.review_status}>{event.review_status === 'pending' ? 'Pending review' : event.review_status === 'rejected' ? 'Rejected' : 'Approved'}</span>}
+        {(!scheduled || event.review_status === 'approved') && <span className={'status-tag status-' + status.toLowerCase().replaceAll(' ', '-')}>{status}</span>}
+      </div>
+    </div>
+    <p><strong>{host}</strong> · {event.category} · {event.location}</p>
+    <p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)} · Philippine time</p>
+    <p><strong>{count} / {event.capacity} registered</strong></p>
+    {scheduled && event.review_status !== 'approved' && status !== 'Upcoming' &&
+      <p className="notice">The start time passed without approval. This schedule can no longer be published.</p>}
+    {scheduled && event.review_status === 'rejected' && <>
+      <p>Revise a copy to submit new details for review. The original decision stays on record. Existing registrations stay with this event.</p>
+      <button className="secondary-btn" disabled={busy} onClick={revise}>Revise as a new event</button>
+    </>}
+    <ParticipantManager event={event} onCount={setCount} revision={revision}/>
+    <CompletionManager event={event}/>
+    {scheduled && status === 'Upcoming' && <details>
+      <summary>Reschedule (requires review again)</summary>
+      <p>The activity will leave the directory while the new schedule is under review. Registrations stay in place.</p>
+      <form className="work-form" key={event.starts_at + event.ends_at} onSubmit={reschedule}>
+        <div className="form-two">
+          <label>New start (Philippine time)<input type="datetime-local" name="start" min={manilaInput(Date.now())} defaultValue={manilaInput(event.starts_at)} required/></label>
+          <label>New end (Philippine time)<input type="datetime-local" name="end" defaultValue={manilaInput(event.ends_at)} required/></label>
+        </div>
+        <button className="primary-btn" disabled={busy}>Submit new schedule</button>
+      </form>
+    </details>}
+    {error && <p className="work-message" role="alert">{error}</p>}
+    {message && <p className="work-message" role="status">{message}</p>}
+    {scheduled && <button className="secondary-btn danger-btn" disabled={busy} onClick={cancel}>Cancel event</button>}
+  </article>
+}

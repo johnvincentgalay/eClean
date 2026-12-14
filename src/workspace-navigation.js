@@ -1,25 +1,37 @@
-export const workspaceSections=[
- {id:'workspace-overview',label:'Overview',description:'Your participation at a glance'},
- {id:'profile-workspace',label:'Profile & organizations',description:'Manage your account and memberships'},
- {id:'participation',label:'My activities',description:'Registrations, updates and records'},
- {id:'event-workspace',label:'Manage events',description:'Create individual or organization events'},
- {id:'admin-workspace',label:'Administration',description:'Review submissions and monitor activity'}
+export const workspaceSections = [
+  { id: 'workspace-overview', icon: 'grid', label: 'Overview' },
+  { id: 'participation', icon: 'calendar', label: 'My activities' },
+  { id: 'event-workspace', icon: 'leaf', label: 'Manage events' },
+  { id: 'organizations-workspace', icon: 'users', label: 'Organizations' },
+  { id: 'location-suggestions', icon: 'pin', label: 'Location suggestions' },
+  { id: 'profile-workspace', icon: 'person', label: 'My profile' },
+  { id: 'admin-workspace', icon: 'shield', label: 'Administration' }
 ]
-export function availableSections({organizer=false,admin=false}={}){
- return workspaceSections.filter(s=>(s.id!=='event-workspace'||organizer)&&(s.id!=='admin-workspace'||admin))
+
+export function isWorkspace(hash) {
+  return ['#account', '#signup', '#event-create'].includes(hash) ||
+    workspaceSections.some(section => hash === '#' + section.id)
 }
-export function resolveSection(hash,sections){
- const id=String(hash||'').replace(/^#/,'')
- return sections.some(s=>s.id===id)?id:'workspace-overview'
+
+export function availableSections({ admin = false } = {}) {
+  return workspaceSections.filter(section => section.id !== 'admin-workspace' || admin)
 }
-export function activityStatus(event,now=Date.now()){
- if(event.lifecycle_status==='canceled')return 'Canceled'
- if(event.lifecycle_status==='completed')return 'Completed'
- if(!event.starts_at)return 'Sample'
- if(new Date(event.ends_at).getTime()<=now)return 'Ended'
- if(new Date(event.starts_at).getTime()<=now)return 'In progress'
- return 'Upcoming'
+
+export function resolveSection(hash, sections) {
+  const id = hash === '#event-create' ? 'event-workspace' : String(hash || '').replace(/^#/, '')
+  return sections.some(section => section.id === id) ? id : 'workspace-overview'
 }
-export function filterActivityStatus(items,status,now=Date.now()){
- return status==='All statuses'?items:items.filter(e=>activityStatus(e,now)===status)
+
+export function activityStatus(event, now = Date.now()) {
+  if (event.lifecycle_status === 'canceled') return 'Canceled'
+  if (event.lifecycle_status === 'completed') return 'Completed'
+  if (!event.starts_at) return 'Sample'
+  if (![event.starts_at, event.ends_at].every(value => Number.isFinite(Date.parse(value)))) return 'Unavailable'
+  if (Date.parse(event.ends_at) <= now) return 'Ended'
+  if (Date.parse(event.starts_at) <= now) return 'In progress'
+  return 'Upcoming'
+}
+
+export function filterActivityStatus(items, status, now = Date.now()) {
+  return status === 'All statuses' ? items : items.filter(event => activityStatus(event, now) === status)
 }

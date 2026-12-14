@@ -1,160 +1,257 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
+import { authMessage, workspaceMessage } from './account-helpers.js'
+import { Organizations, loadOrganizations } from './Organizations.jsx'
 import EventWorkspace from './EventWorkspace.jsx'
-import Participation from './Participation.jsx'
+import MyActivities from './MyActivities.jsx'
+import LocationSuggestions from './LocationSuggestions.jsx'
 import AdminDashboard, { Metrics } from './Dashboards.jsx'
 import WorkspaceNav, { useWorkspaceNavigation } from './WorkspaceNav.jsx'
 
-export default function Account() {
-  const [session, setSession] = useState(null)
-  const [ready, setReady] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (!supabase) return
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next)
-      setReady(true)
-    })
-    return () => subscription.unsubscribe()
-  }, [])
-  async function signOut() {
-    setError('')
-    const { error } = await supabase.auth.signOut()
-    if (error) setError('Could not sign out. Please try again.')
-  }
-  return <section id="account" className="section workspace">
-    <div className="section-heading"><div><p className="eyebrow">YOUR ECLEAN ACCOUNT</p><h2>Community workspace</h2></div>{session && <button type="button" className="secondary-btn" onClick={signOut}>Sign out</button>}</div>
-    {error && <p role="alert">{error}</p>}
-    {!supabase ? <p className="notice">Account features require a configured development Supabase project. The public examples remain available below.</p> : !ready ? <p role="status">Checking your session…</p> : session ? <Workspace key={session.user.id} user={session.user} /> : <AuthForm />}
+export default function Account({ user, ready, expired, signingOut, signOut, signOutError, hash, onProfileSaved }) {
+  if (!supabase) return <section className="workspace" id="account">
+    <h1>Community workspace</h1>
+    <p className="notice">This preview uses fictional activities. Sign-in requires a configured Supabase project. <a href="#events">Explore examples</a></p>
+  </section>
+  if (!ready) return <p role="status">Checking your session…</p>
+  return <section className="workspace" id="account">
+    {signOutError && <p role="alert" className="work-message">{signOutError}</p>}
+    {user ? <>
+      <div className="section-heading">
+        <h1>Community workspace</h1>
+        <button className="secondary-btn" disabled={signingOut} onClick={signOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+      </div>
+      <Workspace key={user.id} user={user} hash={hash} onProfileSaved={onProfileSaved} />
+    </> : <AuthForm signup={hash === '#signup'} expired={expired} />}
   </section>
 }
 
-function AuthForm() {
-  const [signup, setSignup] = useState(false)
+function AuthForm({ signup, expired }) {
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [show, setShow] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmation, setConfirmation] = useState(false)
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('')
+  const pending = useRef(false)
+
+  useEffect(() => {
+    setError('')
+    setShow(false)
+    setUnconfirmedEmail('')
+    setConfirmation(false)
+  }, [signup])
+
   async function submit(e) {
     e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    setBusy(true); setMessage('')
+    if (pending.current) return
+    const form = e.currentTarget
+    const resend = e.nativeEvent.submitter?.value === 'resend'
+    const email = form.elements.email.value.trim()
+    const password = form.elements.password.value
+    pending.current = true
+    setBusy(true)
+    setError('')
+    setConfirmation(false)
+    setUnconfirmedEmail('')
     try {
-      const credentials = { email: String(form.get('email')).trim(), password: String(form.get('password')) }
-      const result = signup ? await supabase.auth.signUp(credentials) : await supabase.auth.signInWithPassword(credentials)
-      if (result.error) throw result.error
-      if (signup && !result.data.session) setMessage('Check your email for a confirmation link before signing in.')
-    } catch (err) { setMessage(err.message || 'Unable to complete the request.') }
-    finally { setBusy(false) }
+      const { data, error } = resend
+        ? await supabase.auth.resend({ type: 'signup', email: unconfirmedEmail })
+        : signup ? await supabase.auth.signUp({ email, password })
+          : await supabase.auth.signInWithPassword({ email, password })
+      if (error) throw error
+      if (resend || (signup && !data.session)) {
+        form.elements.password.value = ''
+        setShow(false)
+        setConfirmation(true)
+      }
+    } catch (error) {
+      if (error.code === 'email_not_confirmed') setUnconfirmedEmail(email)
+      setError(authMessage(error))
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
   }
+
+  const title = signup ? 'Create account' : 'Sign in'
   return <div className="work-card auth-card">
-    <h3>{signup ? 'Create an individual account' : 'Sign in'}</h3>
-    <p>Use an individual account to volunteer, host an event or register an organization.</p>
-    <form onSubmit={submit} className="work-form">
-      <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-      <label>Password<input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 8 : undefined} required /></label>
-      <button className="primary-btn" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</button>
+    <h1>{title}</h1>
+    <p>Use one account to volunteer, host your own activities and manage organizations.</p>
+    {expired && <p className="notice" role="status">Your session ended. Sign in again to continue.</p>}
+    {confirmation && <p role="status" className="work-message">Check your inbox and spam folder. Open the confirmation link, then sign in and save your display name.</p>}
+    <form className="work-form" onSubmit={submit} aria-busy={busy}>
+      <label>Email<input name="email" type="email" autoComplete="username" readOnly={busy} required
+        onChange={() => { setUnconfirmedEmail(''); setError('') }} /></label>
+      <label>Password<input key={title} name="password" type={show ? 'text' : 'password'}
+        autoComplete={signup ? 'new-password' : 'current-password'} minLength={signup ? 8 : undefined} readOnly={busy} required
+        aria-describedby={signup ? 'password-hint' : undefined} /></label>
+      {signup && <p id="password-hint" className="field-help">Use at least 8 characters. Choose a unique password you do not use elsewhere.</p>}
+      <label className="check-line"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} />Show password</label>
+      {error && <p role="alert" className="work-message">{error}</p>}
+      <button className="primary-btn" disabled={busy}>{busy ? 'Please wait…' : title}</button>
+      {unconfirmedEmail && <button type="submit" className="secondary-btn" value="resend" formNoValidate>Resend confirmation email</button>}
     </form>
-    <button className="secondary-btn" disabled={busy} onClick={() => { setSignup(!signup); setMessage('') }}>{signup ? 'Already registered? Sign in' : 'New to eClean? Create an account'}</button>
-    {message && <p role="status">{message}</p>}
+    <a href={signup ? '#account' : '#signup'} className="secondary-btn" aria-disabled={busy}
+      onClick={e => { if (busy) e.preventDefault() }}>
+      {signup ? 'Already registered? Sign in' : 'New to eClean? Create an account'}
+    </a>
   </div>
 }
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-function Workspace({ user }) {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+function Workspace({ user, hash, onProfileSaved }) {
+  const [identity, setIdentity] = useState(null)
+  const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [orgDraft, setOrgDraft] = useState({ name: '', description: '' })
+  const { sections, active } = useWorkspaceNavigation(!!identity?.admin, !!identity, hash)
+
   useEffect(() => {
-    let active = true
-    async function load() {
-      try {
-        const results = await Promise.all([
-          supabase.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
-          supabase.from('organizations').select('id,name,description,created_by,review_status').order('created_at',{ascending:false}),
-          supabase.from('organization_members').select('organization_id,user_id,role'),
-          supabase.from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle()
-        ])
-        const failed = results.find(r => r.error)
-        if (failed) throw failed.error
-        if (active) { setData({ profile: results[0].data, orgs: results[1].data, members: results[2].data, admin: !!results[3].data }); setError('') }
-      } catch (err) { if (active) setError(err.message || 'Unable to load workspace.') }
-    }
-    load()
-    return () => { active = false }
+    const controller = new AbortController()
+    const { signal } = controller
+    setFailed(false)
+    Promise.all([
+      supabase.from('profiles').select('display_name').eq('id', user.id).abortSignal(signal).maybeSingle(),
+      supabase.from('platform_admins').select('user_id').eq('user_id', user.id).abortSignal(signal).maybeSingle()
+    ]).then(([profile, admin]) => {
+      if (signal.aborted) return
+      if (profile.error || admin.error) setFailed(true)
+      else setIdentity({ profile: profile.data, admin: admin.data?.user_id === user.id })
+    }).catch(() => { if (!signal.aborted) setFailed(true) })
+    return () => controller.abort()
   }, [user.id, revision])
-  async function mutate(operation, success) {
-    setBusy(true); setError(''); setMessage('')
+
+  if (failed) return <p className="work-message" role="alert">
+    We could not load your account. <button className="secondary-btn" onClick={() => setRevision(n => n + 1)}>Retry</button>
+  </p>
+  if (!identity) return <p role="status">Loading workspace…</p>
+  const { profile, admin } = identity
+  function saveProfile(profile) {
+    setIdentity({ profile, admin })
+    onProfileSaved?.(profile)
+  }
+
+  return <div className="workspace-layout">
+    <WorkspaceNav sections={sections} active={active} />
+    <div className="workspace-content" id="workspace-panel" tabIndex={-1}>
+      {active !== 'workspace-overview' && <a className="workspace-return secondary-btn" href="#account">Back to workspace overview</a>}
+      {active === 'workspace-overview' && <section id="workspace-overview" aria-label="Volunteer overview">
+        <div className="panel-heading">
+          <h2>{profile ? 'Welcome, ' + profile.display_name : 'Welcome to eClean'}</h2>
+          <p>Track your participation or organize an activity in Iligan City.</p>
+        </div>
+        {!profile && <p className="notice">Save a display name before registering for an activity. <a href="#profile-workspace">Set up your profile</a></p>}
+        <div className="quick-actions">
+          <a className="primary-btn" href="#events">Find an activity</a>
+          <a className="secondary-btn" href="#participation">View my registrations</a>
+          <a className="secondary-btn" href="#event-create">Create an event</a>
+        </div>
+        <Metrics scope="volunteer" revision={revision} />
+      </section>}
+      <section id="profile-workspace" hidden={active !== 'profile-workspace'} aria-label="Account and profile">
+        <Profile user={user} profile={profile} onSave={saveProfile} />
+      </section>
+      {active === 'participation' && <MyActivities user={user} />}
+      {active === 'location-suggestions' && <LocationSuggestions user={user} admin={admin} />}
+      {(['organizations-workspace', 'event-workspace'].includes(active) || (active === 'admin-workspace' && admin)) &&
+        <OrganizationAccess key={active} active={active} user={user} create={hash === '#event-create'} draft={orgDraft} setDraft={setOrgDraft} />}
+    </div>
+  </div>
+}
+
+function OrganizationAccess({ active, user, create, draft, setDraft }) {
+  const [data, setData] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const refresh = () => setRevision(n => n + 1)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    setFailed(false)
+    setRefreshing(true)
+    loadOrganizations(user.id, active === 'organizations-workspace', signal)
+      .then(result => { if (!signal.aborted) setData(result) })
+      .catch(() => { if (!signal.aborted) setFailed(true) })
+      .finally(() => { if (!signal.aborted) setRefreshing(false) })
+    return () => controller.abort()
+  }, [active, user.id, revision])
+
+  if (!data && !failed) return <p role="status">Checking organization access…</p>
+  return <>
+    {failed && <p className="work-message" role="alert">
+      Could not refresh your organizations. <button className="secondary-btn" onClick={refresh}>Retry</button>
+    </p>}
+    {active === 'organizations-workspace' && data &&
+      <Organizations {...data} user={user} refresh={refresh} refreshing={refreshing} draft={draft} setDraft={setDraft} />}
+    {active === 'event-workspace' &&
+      <EventWorkspace organizations={data?.organizations || []} memberships={data?.memberships || []} user={user} create={create} />}
+    {active === 'admin-workspace' && data && <AdminDashboard {...data} user={user} onReview={refresh} />}
+  </>
+}
+
+function Profile({ user, profile, onSave }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
+
+  async function save(e) {
+    e.preventDefault()
+    if (busy) return
+    const field = e.currentTarget.elements.namedItem('name')
+    const display_name = field.value.trim()
+    setMessage('')
+    if (display_name.length < 2) {
+      setError('Enter at least two characters for your display name.')
+      field.focus()
+      return
+    }
+    setBusy(true)
+    setError('')
     try {
-      const result = await operation()
+      const table = supabase.from('profiles')
+      const request = profile ? table.update({ display_name }).eq('id', user.id) : table.insert({ display_name })
+      const result = await request.select('id').single()
       if (result.error) throw result.error
-      setMessage(success); setRevision(v => v + 1)
-    } catch (err) { setError(err.message || 'Unable to complete the request.') }
+      field.value = display_name
+      setMessage('Profile saved.')
+      onSave({ display_name })
+    } catch (error) { setError(workspaceMessage(error)) }
     finally { setBusy(false) }
   }
-  function profileSubmit(e) {
-    e.preventDefault()
-    const name = String(new FormData(e.currentTarget).get('name')).trim()
-    mutate(() => data.profile ? supabase.from('profiles').update({display_name:name}).eq('id',user.id).select('id').single() : supabase.from('profiles').insert({display_name:name}).select('id').single(), 'Profile saved.')
+
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(user.id)
+      setCopyMessage('Account ID copied.')
+    } catch {
+      setCopyMessage('Select and copy the account ID shown above.')
+    }
   }
-  function orgSubmit(e) {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    mutate(() => supabase.from('organizations').insert({name:String(form.get('name')).trim(),description:String(form.get('description')).trim()}).select('id').single(), 'Organization submitted for administrator review.')
-  }
-  function addMember(e, id) {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const member = String(form.get('member')).trim()
-    if (!uuidPattern.test(member) || member === user.id) { setError('Enter another individual’s valid account ID.'); return }
-    mutate(() => supabase.from('organization_members').insert({organization_id:id,user_id:member,role:String(form.get('role'))}).select('user_id').single(), 'Member added.')
-  }
-  function removeMember(row) {
-    mutate(() => supabase.from('organization_members').delete().eq('organization_id',row.organization_id).eq('user_id',row.user_id).select('user_id').single(), 'Membership removed.')
-  }
-  const {sections,active}=useWorkspaceNavigation(true,!!data?.admin,!!data)
-  if (!data) return <><p role="status">{error ? 'Workspace unavailable.' : 'Loading workspace…'}</p>{error && <p role="alert">{error}</p>}<button className="secondary-btn" onClick={() => setRevision(v => v+1)}>Retry</button></>
-  const owned = data.orgs.filter(o => o.created_by === user.id)
-  const joined = data.members.filter(m => m.user_id === user.id)
+
   return <>
-    {error && <p role="alert" className="work-message">{error}</p>}
-    {message && <p role="status" className="work-message">{message}</p>}
-    <div className="workspace-layout">
-      <WorkspaceNav sections={sections} active={active}/>
-      <div className="workspace-content" id="workspace-panel">
-        <a className="workspace-return secondary-btn" href="#account">Back to workspace overview</a>
-        <section id="workspace-overview" hidden={active!=='workspace-overview'} aria-label="Volunteer overview">
-          <div className="panel-heading"><p className="eyebrow">YOUR OVERVIEW</p><h2>{data.profile?.display_name?'Welcome, '+data.profile.display_name:'Welcome to eClean'}</h2><p>Manage your environmental activities and see your confirmed participation.</p></div>
-          {!data.profile&&<p className="notice">Complete your individual profile before registering for an event. <a href="#profile-workspace">Set up your profile</a></p>}
-          <Metrics scope="volunteer" revision={revision}/>
-          <div className="quick-actions"><a className="primary-btn" href="#events">Find an activity</a><a className="secondary-btn" href="#participation">View my registrations</a><a className="secondary-btn" href="#event-workspace">Create an event</a><a className="secondary-btn" href="#profile-workspace">Manage organizations</a></div>
-        </section>
-        <section hidden={active!=='profile-workspace'} aria-label="Profile and organizations">
-        <div className="panel-heading"><h2>Profile &amp; organizations</h2><p>Manage your individual account and organization memberships.</p></div>
-    <div id="profile-workspace" className="work-grid">
-      <article className="work-card"><h3>Individual profile</h3><p>Signed in as {user.email}</p><p className="account-id">Account ID: <code>{user.id}</code></p><p>Share this ID only with an organization you agree to join.</p>
-        <form className="work-form" onSubmit={profileSubmit}><label>Display name<input name="name" defaultValue={data.profile?.display_name || ''} minLength={2} maxLength={100} required /></label><button className="primary-btn" disabled={busy}>Save profile</button></form>
-      </article>
-      <article className="work-card"><h3>Register an organization</h3><p>Any organization may apply. An administrator must approve it before member management is available.</p>
-        <form className="work-form" onSubmit={orgSubmit}><label>Organization name<input name="name" minLength={2} maxLength={120} required /></label><label>Description<textarea name="description" minLength={10} maxLength={1500} required /></label><button className="primary-btn" disabled={busy}>Submit for review</button></form>
-      </article>
-    </div>
-    <h3 className="work-heading">Organizations you own</h3>
-    {!owned.length && <p>No organizations registered yet.</p>}
-    {owned.map(org => <article className="work-card" key={org.id}><div className="section-heading"><h3>{org.name}</h3><span className="tag">{org.review_status}</span></div><p>{org.description}</p>
-      {org.review_status === 'approved' && <>
-        <form className="work-form" onSubmit={e => addMember(e,org.id)}><label>Consenting member's account ID<input name="member" required /></label><label>Role<select name="role"><option value="member">Member</option><option value="organizer">Organizer</option></select></label><button className="primary-btn" disabled={busy}>Add member</button></form>
-        {data.members.filter(m => m.organization_id === org.id).map(m => <div className="member-row" key={m.user_id}><code>{m.user_id}</code><label>Role<select value={m.role} disabled={busy} onChange={e => { const role=e.target.value; mutate(() => supabase.from('organization_members').update({role}).eq('organization_id',org.id).eq('user_id',m.user_id).select('user_id').single(),'Role updated.') }}><option value="member">Member</option><option value="organizer">Organizer</option></select></label><button className="secondary-btn" disabled={busy} onClick={() => removeMember(m)}>Remove</button></div>)}
-      </>}
-    </article>)}
-    <h3 className="work-heading">Organizations you joined</h3>
-    {!joined.length && <p>No memberships yet. You will not need to join an organization to register for its public events.</p>}
-    {joined.map(m => <article className="work-card" key={m.organization_id}><h3>{data.orgs.find(o=>o.id===m.organization_id)?.name || 'Organization'}</h3><p>{m.role}</p><button className="secondary-btn" disabled={busy} onClick={() => removeMember(m)}>Leave organization</button></article>)}
-        </section>
-        {active==='participation'&&<Participation user={user}/>}
-        {active==='event-workspace'&&<EventWorkspace organizations={data.orgs} memberships={data.members} user={user}/>}
-        {active==='admin-workspace'&&data.admin&&<AdminDashboard onReview={()=>setRevision(v=>v+1)}/>}
+    <div className="panel-heading"><h2>Account and profile</h2><p>Signed in as {user.email}</p></div>
+    <article className="work-card">
+      <h3>Volunteer profile</h3>
+      <p>Hosts see your display name when you register. Changes apply to new registrations.</p>
+      <form onSubmit={save} className="work-form">
+        <label>Display name<input name="name" autoComplete="nickname" defaultValue={profile?.display_name || ''}
+          minLength={2} maxLength={100} readOnly={busy} required /></label>
+        {error && <p className="work-message" role="alert">{error}</p>}
+        {message && <p className="work-message" role="status">{message}</p>}
+        <div className="work-actions"><button className="primary-btn" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
+      </form>
+    </article>
+    <article className="work-card">
+      <h3>Organization membership</h3>
+      <p>Share this ID privately with an organization owner only when you agree to join. You can volunteer without membership.</p>
+      <p className="account-id">Account ID <code>{user.id}</code></p>
+      <div className="work-actions">
+        <button className="secondary-btn" onClick={copyId}>Copy account ID</button>
+        <a className="secondary-btn" href="#organizations-workspace">Manage organizations</a>
       </div>
-    </div>
+      {copyMessage && <p role="status">{copyMessage}</p>}
+    </article>
   </>
 }

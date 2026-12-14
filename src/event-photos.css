@@ -1,0 +1,5 @@
+.photo-slot,.photo-view{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.photo-slot{border-top:1px solid var(--line);padding-top:12px}
+.photo-slot input[type=file]{max-width:100%;min-width:0;padding:8px}
+.photo-slot input::file-selector-button{font:inherit;padding:6px 8px;margin-right:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.photo-view img{display:block;width:100%;max-height:360px;object-fit:contain;background:#eff7f3}
