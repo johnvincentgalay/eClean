@@ -82,8 +82,8 @@ export default function EventWorkspace({ organizations, memberships, user, creat
     <div className="panel-heading">
       <div className="section-heading">
         <h2>{create ? 'Create an event' : 'My events'}</h2>
-        {create ? <a href="#event-workspace" className="secondary-btn">Back to my events</a>
-          : <a href="#event-create" className="primary-btn" onClick={() => setMessage('')}>Create an event</a>}
+        {create ? <a href="#event-workspace" className="secondary-btn"><Icon name="back" size={18}/>Back to my events</a>
+          : <a href="#event-create" className="primary-btn" onClick={() => setMessage('')}><Icon name="plus" size={18}/>Create an event</a>}
       </div>
       <p>{create ? 'Host individually or on behalf of an approved organization.' : 'Check review decisions, coordinate volunteers and record event outcomes.'}</p>
     </div>
@@ -103,7 +103,7 @@ export default function EventWorkspace({ organizations, memberships, user, creat
       <div className="section-heading">
         <span className="count" role="status">{loading ? 'Loading events…' : events && visible.length + (visible.length === 1 ? ' event' : ' events')}</span>
         <button className="secondary-btn" disabled={loading} onClick={() => { setMessage(''); setRevision(n => n + 1) }}>
-          <Icon name="refresh" size={17}/>Refresh events
+          <Icon name="refresh" size={18}/>Refresh events
         </button>
       </div>
       {failed && <p className="work-message" role="alert">Could not load your events. Check your connection and refresh events.</p>}
@@ -112,6 +112,7 @@ export default function EventWorkspace({ organizations, memberships, user, creat
           : <><strong>No matching events</strong><button className="secondary-btn" onClick={() => { setStatus('all'); setQuery('') }}>Clear filters</button></>}
       </div>}
       {visible.map(event => <HostEvent key={event.id} event={event} host={host(event)} userId={user.id} revision={revision}/>)}
+      {eligible.length > 0 && <h3 className="work-heading">Organization summaries</h3>}
       {eligible.map(org => <OrganizationSummary key={org.id} org={org}/>)}
     </>}
   </section>
@@ -120,7 +121,7 @@ export default function EventWorkspace({ organizations, memberships, user, creat
 function OrganizationSummary({ org }) {
   const [open, setOpen] = useState(false)
   return <details className="work-card" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>{org.name} · Activity overview</summary>
+    <summary><Icon name="users" size={18}/> {org.name} · Activity overview</summary>
     {open && <Metrics scope="organization" orgId={org.id}/>}
   </details>
 }
@@ -132,6 +133,7 @@ function HostEvent({ event, host, userId, revision }) {
   const [busy, setBusy] = useState(false)
   const status = activityStatus(event)
   const scheduled = event.lifecycle_status === 'scheduled'
+  const approved = event.review_status === 'approved'
   useEffect(() => setCount(event.registrants?.[0]?.count ?? 0), [event])
 
   async function update(changes, success) {
@@ -159,6 +161,7 @@ function HostEvent({ event, host, userId, revision }) {
       const schedule = eventSchedule(new FormData(e.currentTarget), event)
       update({ ...schedule, review_status: 'pending' }, 'New schedule submitted for review.')
     } catch (err) {
+      setMessage('')
       setError(err.message)
     }
   }
@@ -188,28 +191,45 @@ function HostEvent({ event, host, userId, revision }) {
     }
   }
 
-  return <article className="work-card">
-    <div className="section-heading">
-      <h3>{event.title}</h3>
+  return <article className="work-card host-event" aria-labelledby={'host-title-' + event.id}>
+    <header className="section-heading">
+      <div>
+        <h3 id={'host-title-' + event.id}>{event.title}</h3>
+        <p className="field-help"><strong>{host}</strong> · {event.category}</p>
+      </div>
       <div className="record-status">
         {scheduled && <span className={'status-tag review-' + event.review_status}>{event.review_status === 'pending' ? 'Pending review' : event.review_status === 'rejected' ? 'Rejected' : 'Approved'}</span>}
-        {(!scheduled || event.review_status === 'approved') && <span className={'status-tag status-' + status.toLowerCase().replaceAll(' ', '-')}>{status}</span>}
+        {(!scheduled || approved) && <span className={'status-tag status-' + status.toLowerCase().replaceAll(' ', '-')}>{status}</span>}
       </div>
-    </div>
-    <p><strong>{host}</strong> · {event.category} · {event.location}</p>
-    <p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)} · Philippine time</p>
-    <p><strong>{count} / {event.capacity} registered</strong></p>
-    {scheduled && event.review_status !== 'approved' && status !== 'Upcoming' &&
+    </header>
+    <dl className="review-facts host-facts">
+      <div>
+        <dt><Icon name="calendar" size={18}/> Schedule · Philippine time</dt>
+        <dd><time dateTime={event.starts_at}>{displayManila(event.starts_at)}</time><br/>
+          to <time dateTime={event.ends_at}>{displayManila(event.ends_at)}</time></dd>
+      </div>
+      <div>
+        <dt><Icon name="pin" size={18}/> Meeting location</dt>
+        <dd>{event.location}</dd>
+      </div>
+      <div>
+        <dt><Icon name="users" size={18}/> Capacity</dt>
+        <dd><strong>{count} / {event.capacity} registered</strong></dd>
+      </div>
+    </dl>
+    {scheduled && !approved && status !== 'Upcoming' &&
       <p className="notice">The start time passed without approval. This schedule can no longer be published.</p>}
+    {scheduled && !approved && status === 'Upcoming' &&
+      <p className="field-help">This event is hidden from the public directory.</p>}
     {scheduled && event.review_status === 'rejected' && <>
       <p>Revise a copy to submit new details for review. The original decision stays on record. Existing registrations stay with this event.</p>
-      <button className="secondary-btn" disabled={busy} onClick={revise}>Revise as a new event</button>
+      <div className="work-actions"><button className="secondary-btn" disabled={busy} onClick={revise}>Revise as a new event</button></div>
     </>}
     <ParticipantManager event={event} onCount={setCount} revision={revision}/>
     <CompletionManager event={event}/>
     {scheduled && status === 'Upcoming' && <details>
-      <summary>Reschedule (requires review again)</summary>
-      <p>The activity will leave the directory while the new schedule is under review. Registrations stay in place.</p>
+      <summary><Icon name="clock" size={18}/> Reschedule (requires review again)</summary>
+      <p className="notice">The event stays out of the directory until the new schedule is approved. Existing registrations carry over.</p>
       <form className="work-form" key={event.starts_at + event.ends_at} onSubmit={reschedule}>
         <div className="form-two">
           <label>New start (Philippine time)<input type="datetime-local" name="start" min={manilaInput(Date.now())} defaultValue={manilaInput(event.starts_at)} required/></label>
@@ -220,6 +240,13 @@ function HostEvent({ event, host, userId, revision }) {
     </details>}
     {error && <p className="work-message" role="alert">{error}</p>}
     {message && <p className="work-message" role="status">{message}</p>}
-    {scheduled && <button className="secondary-btn danger-btn" disabled={busy} onClick={cancel}>Cancel event</button>}
+    {(approved || scheduled) && <footer className="work-actions host-actions">
+      {approved && <a className="secondary-btn" href={'#activity/' + event.id}>
+        <Icon name="file" size={18}/>View public details
+      </a>}
+      {scheduled && <button className="secondary-btn danger-btn" disabled={busy} onClick={cancel}>
+        <Icon name="close" size={18}/>Cancel event
+      </button>}
+    </footer>}
   </article>
 }
