@@ -1,5 +1,7 @@
 # Milestone 7 — UI/UX verification
 
+> Historical milestone notes. See [current navigation](ui-organization.md) and [verification evidence](verification.md) for this revision.
+
 The design retains eClean's existing green/white palette. Public event cards separate category, lifecycle status, schedule, capacity, organizer and actions. The directory includes activity status filters, reset and refresh. The workspace has a desktop sidebar and compact mobile navigation; privileged sections appear only when the existing account role allows them. Navigation uses URL fragments and keeps profile forms mounted; other workspace panels remount when selected. Unsaved entries in those panels may be lost when navigating away.
 
 No database permissions or schema changes are introduced. Role-based visibility in the interface is a convenience; database authorization remains authoritative.

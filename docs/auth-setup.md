@@ -1,42 +1,38 @@
-# Authentication and development setup
+# Development setup and access
 
-eClean uses a dedicated Supabase development project. Keep this project separate from other applications and use fictional accounts while testing the prototype.
+## Choose the environment
 
-## Hosted database status
+For public examples, leave both Supabase variables blank. To work against an authorized development project, copy `.env.example` to the ignored `.env.local`, set both values below and restart Vite. The dedicated project is already provisioned through [migration 09](hosted-baseline.md).
 
-- Project reference: `wxzftqbwjiwzeltgrkfk` (Singapore / `ap-southeast-1`).
-- Status at verification: `ACTIVE_HEALTHY`, PostgreSQL 17.12.
-- **Nine migrations are recorded as applied**, through `20261210074920_eclean_09_individual_event_hosts`.
-- Migration 8 provides private event-evidence storage; migration 9 enables individual event hosts while preserving organization-hosted events.
-- The hosted migration list was checked directly. Do not reapply any recorded migration.
-- Use the timestamped files in `supabase/migrations` as the source of truth. Do not apply the older `supabase/schema` drafts on top of the hosted database.
+| Vite setting | Value |
+|---|---|
+| `VITE_SUPABASE_URL` | The project's HTTPS origin. The eClean release uses `https://wxzftqbwjiwzeltgrkfk.supabase.co`. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | An active public key beginning with `sb_publishable_`. |
+| `VITE_ENABLE_EVENT_AVAILABILITY` | Omit until the optional availability RPC is applied and verified. Then set to `true` to request remaining places. |
+| `VITE_ENABLE_PRIVATE_EVIDENCE` | Omit for the standard build. Enable with `true` only in an environment prepared to test [private uploads](completion.md). |
 
-The eClean Cloudflare Worker is present at `https://eclean.johnvincent-galay.workers.dev`. Cloudflare reports a successful Worker deployment; verify the site in a browser before presenting it as a tested live workflow.
+Vite compiles these settings into public assets. Keep account passwords, database credentials, secret keys and service-role credentials out of Vite, source control, test reports and browser traces. Rebuild after configuration changes. Use `npm ci` and `npm run dev` at the repository root.
 
-## Local frontend setup
+## Sign in and set up a profile
 
-1. Copy `.env.example` to `.env.local`.
-2. Add the development project's API URL and publishable key.
-3. Never place a secret or service-role key in a Vite environment variable or commit it to GitHub.
-4. Run `npm ci`, `npm test`, `npm run build` and `npm run dev`.
-5. Verify sign-up, email confirmation, sign-in, sign-out and profile creation with fictional accounts.
+1. Configure the Supabase Auth site URL and allow only intended confirmation redirects. Keep email confirmation enabled where required.
+2. Choose **Create account** and use a unique, strong password. If prompted, check the inbox and spam folder, follow the confirmation link and sign in. An unconfirmed sign-in offers a resend action.
+3. Open **My profile**, enter a display name of 2–100 characters and save. Registration copies this name to the host's private roster. Later profile edits leave prior registrations intact.
+4. Sign out from **My workspace** on shared devices. Sign-out targets the current browser session. Sign in again if the session expires.
 
-## Roles and workflows
+The app uses one Supabase Auth subscription. Hosted confirmation delivery and recovery redirects need separate verification. Password recovery has no in-app flow in this revision.
 
-- **Individual:** creates an account and profile; may submit an event as an individual host and may register for events.
-- **Organization owner:** registers any organization for administrator review. After approval, the owner can add consenting members and assign organizer roles.
-- **Organization organizer:** can create and manage events for an approved organization.
-- **Volunteer:** can register for any approved event without joining its organization. Registration is automatic while capacity remains.
-- **Administrator:** reviews organizations and event submissions. There is deliberately no client-side admin promotion.
+## Access by task
 
-The event host is either the individual creator or the approved organization. Individual events use a NULL `organization_id` and the authenticated `creator_id`; organization events retain their organization association. All new event submissions remain pending until an administrator approves them.
+| Who | Access |
+|---|---|
+| Visitor | Browse approved activities and organization information. |
+| Signed-in individual | Submit personal events, apply for an organization, suggest locations and register with a saved profile. |
+| Organization owner | After approval, manage group events and add consenting people by account ID. Only the owner assigns roles and removes others. |
+| Member | See their own membership and leave it. Membership alone gives no event-management rights. |
+| Organizer | Manage events and participant records for that approved organization. Removing the role ends this access. |
+| Platform administrator | Moderate submissions and view review history and system summaries. This role alone grants no private volunteer roster. |
 
-## Administrator setup
+Members share **My profile → Copy account ID** privately with the owner. Confirm the person agreed to the specific role before adding them. Access begins immediately. There is no invitation inbox or recipient acceptance step.
 
-QA Organizer 2 was assigned the platform administrator role on December 10, 2026, with the project owner's explicit approval. A trusted database operator must promote any additional test account only after its identity has been confirmed. Change any weak QA administrator password immediately. The operator should use the account's verified Auth user UUID and grant access through `public.platform_admins`; never implement administrator promotion in the client. The administrator account is required to approve organizations and events during the demonstration.
-
-## Privacy and test data
-
-Use separate fictional accounts for the individual host, organization owner/organizer, volunteer and administrator. Do not enter real participant contacts, medical details, private addresses or consent forms. Never use a service-role key in the browser. Before any real deployment, review recovery, privacy, access controls and data retention.
-
-Private event-evidence storage and its database policies are installed. The current core prototype does not depend on the optional direct-upload photo workflow; authenticated upload, download and removal still need separate browser/API verification before relying on them.
+A trusted operator grants administrator access through `public.platform_admins` only for a verified Auth user ID with project-owner authorization. There is no self-promotion path. QA Organizer 2 received the approved test role on 10 December 2026. Verify current access, a strong password and the target project before hosted testing.

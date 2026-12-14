@@ -1,36 +1,32 @@
-# Database design — proposed, not deployed
+# Database design
 
-Supabase PostgreSQL and Auth are planned. This is a design document, not a migration. Implement and test migrations on a dedicated development project in milestone 2.
+Supabase Auth supplies the current user. PostgreSQL checks access with explicit grants, row-level security (RLS), constraints, triggers and restricted functions. The [nine recorded migrations](hosted-baseline.md) define the hosted schema. Treat `supabase/schema` as historical design drafts. The [candidate](../supabase/candidates) is separate.
 
-| Entity | Principal fields and constraints |
-| --- | --- |
-| profiles | id references auth.users, display_name, created_at; private by default |
-| platform_admins | user_id references auth.users; grant and revoke only by trusted administrative operations |
-| organizations | id, name, description, created_by, review_status (pending/approved/rejected), timestamps |
-| organization_members | organization_id + user_id unique; role (owner/organizer/member); membership changes authorized by owner |
-| events | id, organization_id, creator_id, category, title, description, public meeting location, starts_at, ends_at, capacity, supplies, participant instructions, permission confirmation, safety plan, waste handover plan, review_status, lifecycle_status |
-| event_registrations | event_id + user_id unique; status (registered/withdrawn), timestamps |
-| attendance | registration_id unique, attendance status, confirmed service minutes, recorded_by |
-| announcements | event_id, author_id, message, created_at |
-| event_outcomes | event_id unique, summary, completion date, organizer-reported results |
-| event_media | event_id, storage path, caption, consent confirmation, visibility |
-| certificates | unique attendance reference, certificate identifier, issued_at, revoked_at |
-| location_suggestions | id, submitted_by, public location description, category, moderation status |
-| review_history | reviewer, target type and id, decision, reason, timestamp; append only |
+## Records and ownership
 
-Use UUID identifiers and timestamptz, displayed in Asia/Manila. Validate end > start, capacity > 0, and service minutes >= 0. Public-facing event information must be separated from participant details and internal safety notes. Organizer accounts are individuals with organization-scoped roles, not a global role.
+| Tables | Rules |
+|---|---|
+| `profiles`, `platform_admins` | Users manage their own display name and can check their own administrator row. Only a trusted operator can grant that row. |
+| `organizations`, `organization_members` | `created_by` identifies the owner. Each additional user has one member or organizer role per organization. Owners manage membership after approval. Members can leave. |
+| `events` | `creator_id` defaults to the signed-in account. A null `organization_id` means individual hosting. Otherwise current managers of the approved organization control the event. Capacity is 1–10,000. The end must follow the start. |
+| `event_registrations` | One row per event and user. Saves the display name at registration and tracks registered or withdrawn status. Hosts see their own event rosters. |
+| `announcements`, `event_updates` | The database derives the organization on announcement insert and records event transitions. Hosts and current registrants can read changes. |
+| `attendance`, `certificates` | At most one attendance record and one certificate per registration. The holder and authorized hosts can read them. |
+| `event_outcomes` | One final report per event, including optional external links or private paths and a consent flag. |
+| `location_suggestions`, `review_history` | Signed-in users can read approved suggestions. Authors can also read their own submissions. The API withholds the author's ID. Decision history is append-only for clients and visible to administrators. |
 
-## Security requirements for implementation
+Migration 09 adds single-column event foreign keys alongside composite event/organization keys. PostgREST embeds in both directions must identify `event_registrations_event_id_fkey` explicitly. The host form inserts and then reloads, because the existing organization read policy can reject an immediate `INSERT ... RETURNING`.
 
-- Enable row-level security on all exposed tables and deny access by default. Explicitly grant only required table and function privileges.
-- Public users may read approved organizations and approved published events only. Pending and rejected submissions are never public. Canceled public events must clearly show cancellation if retained.
-- Individuals may read their own registration, attendance and certificate; may not alter attendance, approval or service hours.
-- Organization owners and authorized organizers may manage their own events and members only. Owners cannot promote themselves to platform admin.
-- Administrator approval is performed through protected database operations; user-editable metadata must never grant privileged roles.
-- Registration must be atomic, reject full/unapproved/canceled events, and allow a nonmember to join. Enforce capacity with transaction-safe locking; re-registration must not create duplicates.
-- Event edits affecting approved details require review again; maintain the event's cancellation and rescheduling history for registered volunteers.
-- Store private evidence in restricted Storage buckets; publish only consented media. Do not expose service-role keys or private participant records.
-- Organizers handle actual permissions, safety, guardian consent, first aid, equipment, and disposal; the platform records requirements and updates, not official permit issuance.
-- Test anonymous, volunteer, two unrelated organizations and administrator access; include cross-tenant denial tests, status-transition tests and concurrent registration tests before deployment.
+## Enforced transitions
 
-No live Supabase credentials, SQL migration or project creation in this milestone.
+- New events start pending and scheduled, with a future start. Review affects publication. Lifecycle tracks scheduled, canceled and completed states separately. The server compares `timestamptz` values against its own clock. The UI converts event inputs from Asia/Manila and displays local Philippine time.
+- `review_submission` checks administrator status and validates rejection notes. The event trigger blocks current managers from reviewing their own events. Rescheduling requires a changed future schedule before the original start and puts the event back into review. The client has no general edit grant for published content.
+- `set_event_registration` locks the event row, verifies availability, identity and profile, and counts active registrations inside the same transaction. Repeated joins are idempotent. A rejoin updates the withdrawn row. Neither an administrator grant nor organization membership is needed.
+- `record_event_attendance` and `finalize_event_with_options` enforce manager access, event timing, active registrations and finalization rules. [Completion](completion.md) explains record and Storage access.
+- Only approved events appear publicly. Current and former registrants can still see their own event history during a schedule review. The public directory explicitly filters for approval even when the viewer has broader access.
+
+## Candidate 10 and remaining limits
+
+The [proposed SQL](../supabase/candidates/20261213181500_eclean_10_review_availability.sql) fixes visibility during authorized organization inserts, enforces rejection reasons on legacy update paths, prevents former organizers from reviewing events they created and rejects non-finite schedules and wholly blank new event fields. It adds `event_availability` for at most 1,000 requested IDs, returning only event IDs and remaining places for eligible events. The final registration transaction remains authoritative. The frontend works with migration 09 with the availability flag off.
+
+Keep permission confirmation as a required database boolean. Participant arrangements, category-specific preparation and other confirmations remain in existing text columns. The form checks these details and reviewers inspect them. The database does not validate each declaration inside the text. Older records may be unstructured, so the reader preserves unfamiliar text. If future reporting requires structured fields, introduce them additively and preserve unknown historical values.
