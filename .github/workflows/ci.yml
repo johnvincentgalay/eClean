@@ -55,9 +55,16 @@ jobs:
           for migration in supabase/migrations/*.sql; do
             psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f "$migration"
           done
-          for suite in authorization events participation completion dashboards optional-records private-media individual-events; do
+          for suite in authorization events participation completion dashboards optional-records private-media individual-events registration-lifecycle; do
             psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f "tests/db/$suite.sql"
           done
+
+      - name: Race two registrations for the last place
+        run: bash tests/db/concurrency.sh
+      - name: Rehearse the moderation and availability candidate separately
+        run: |
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f supabase/candidates/20261213181500_eclean_10_review_availability.sql
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/review-availability.sql
 
   browser-smoke:
     runs-on: ubuntu-24.04
