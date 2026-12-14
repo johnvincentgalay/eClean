@@ -1,6 +1,6 @@
 # Testing and release guide
 
-Start from the current upstream `main`. Compare the proposed branch with open pull requests and review [the audit](system-audit.md). Keep hosted Auth, database and storage access out of CI. See [verification](verification.md) for the results of this revision.
+Start from the current upstream `main`. Compare the proposed branch with open pull requests and review [the audit](system-audit.md). Keep hosted Auth, database and storage access out of CI. See [UI verification](ui-verification.md) for Milestone 15 and [the earlier report](verification.md) for the database rehearsal.
 
 ## Check a clean checkout
 
@@ -22,7 +22,7 @@ Run the authenticated suite on Linux x86-64 as an ordinary user with PostgreSQL 
 PATH="$(pg_config --bindir):$PATH" bash browser/isolated.sh
 ```
 
-The script starts a disposable PostgreSQL cluster, Supabase Auth and PostgREST. It verifies downloaded archives, creates fictional users with temporary credentials and routes the browser's test requests to loopback. It cannot verify hosted redirects, email delivery or Storage transfers. Inspect screenshots in `browser-results/`. Check the [private media procedure](private-media.md) separately.
+The script starts a disposable PostgreSQL cluster, Supabase Auth and PostgREST. It verifies downloaded archives, creates fictional users with temporary credentials and routes the browser's test requests to loopback. It cannot verify hosted redirects, email delivery or Storage transfers. Inspect screenshots in `browser-results/`. For an optional automated accessibility scan of each captured connected screen, set `ECLEAN_AXE` to the absolute path of a trusted local axe-core browser bundle (`axe.min.js`) when running the isolated script. No axe bundle ships with the app. Check the [private media procedure](private-media.md) separately.
 
 For SQL regression tests, follow the database job in the workflow using a **fresh, isolated local PostgreSQL cluster** and the database `eclean_test`. The bootstrap creates test roles, a minimal Auth schema and Storage metadata. Never run it on a linked Supabase project. Apply the timestamped migrations in order, run the baseline suites including `registration-lifecycle.sql`, then run `bash tests/db/concurrency.sh` against that same test database. Rehearse candidate 10 separately and run `tests/db/review-availability.sql` afterward.
 

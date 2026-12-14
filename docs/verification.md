@@ -1,4 +1,6 @@
-# eClean release candidate · 14 December 2026
+# Earlier verification for milestones 0–14
+
+> This report records the pre-merge checks. PRs #18 and #19 subsequently merged into main. See the [updated production baseline](hosted-baseline.md) and [Milestone 15 report](ui-verification.md) for current evidence.
 
 **Both hosting journeys passed in an isolated environment. Hosted acceptance is still open.** A fresh checkout of [ab720a9](https://github.com/johnvincentgalay/eClean/commit/ab720a9e5912ed39fea82cf7fad9507f1f5cb68f) passed installation, audit, unit tests, production build and both browser suites. The documentation and screenshots follow that revision.
 

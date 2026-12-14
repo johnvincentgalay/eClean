@@ -1,6 +1,12 @@
 # Hosted development baseline
 
-## Verified on 13 December 2026
+## Production check on 14 December 2026
+
+[PR #18](https://github.com/johnvincentgalay/eClean/pull/18) merged as `383aa10` and [PR #19](https://github.com/johnvincentgalay/eClean/pull/19) merged as [746121f](https://github.com/johnvincentgalay/eClean/commit/746121f4304794017eb86c9c1196a84f978f97f5). GitHub reported successful [validation, database and browser jobs](https://github.com/johnvincentgalay/eClean/actions/runs/49258759017) and a successful [Workers build](https://github.com/johnvincentgalay/eClean/runs/151547997044).
+
+Cloudflare deployment records showed Worker version `7f7679a2-e2e7-429a-b831-a9b26e07e946` receiving 100% of production traffic. The build linked that version to the same full commit. Supabase listed exactly the nine migrations below. Candidate 10 remains outside that history. This read-only check establishes the baseline for the [Milestone 15 interface changes](ui-verification.md).
+
+## Earlier inspection on 13 December 2026
 
 The dedicated eClean Supabase project is `wxzftqbwjiwzeltgrkfk`. The 10 December baseline reported Singapore (`ap-southeast-1`), `ACTIVE_HEALTHY` and PostgreSQL 17.12. The 13 December inspection confirmed these nine migration records against [repository history](../supabase/migrations).
 

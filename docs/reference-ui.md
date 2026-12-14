@@ -1,6 +1,6 @@
 # Reference-inspired UI refinement
 
-> Historical milestone notes. See [current navigation](ui-organization.md) and [verification evidence](verification.md) for this revision.
+> Historical milestone notes. See [current navigation](ui-organization.md) and [Milestone 15 comparisons](ui-verification.md) for the current design.
 
 Visual reference: the user-provided Novara landing-page screenshot. Translate its dark hero, high-contrast title, framed information panel, service-card grid and restrained typography into eClean's environmental identity. Do not imitate financial content, pretend there are testimonials, or fabricate impact figures.
 
