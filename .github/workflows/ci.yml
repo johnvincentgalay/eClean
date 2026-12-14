@@ -87,6 +87,8 @@ jobs:
         run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --config browser/playwright.config.mjs
+      - name: Test signed-in roles against isolated Auth, PostgREST and PostgreSQL
+        run: PATH="$(pg_config --bindir):$PATH" bash browser/isolated.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
