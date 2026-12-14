@@ -47,7 +47,7 @@ export function MetricSummary({ scope, state }) {
   if (state.error) return <div className="work-message" role="alert">
     Dashboard totals are unavailable. <button className="secondary-btn" onClick={state.retry}>Retry totals</button>
   </div>
-  if (!state.data) return <p role="status">Loading dashboard totals…</p>
+  if (!state.data) return <p className="notice" role="status">Loading dashboard totals…</p>
 
   const keys = Object.keys(metrics).filter(key => state.data[key] != null)
   // Administrator queue controls display the corresponding pending counts.
@@ -63,16 +63,19 @@ export function MetricSummary({ scope, state }) {
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  return <>
-    <div className="metric-grid">
-      {visible.map(key => <div className="metric-card" key={key}>
-        <span className="metric-icon"><Icon name={metrics[key][1]} size={20}/></span>
-        <span>{metrics[key][0]}</span>
-        <strong>{value(key).toLocaleString('en-PH')}</strong>
-      </div>)}
+  return <div className="metric-summary">
+    <div className="section-heading">
+      {scope === 'organization' ? <h4>Activity summary</h4>
+        : <h3>{scope === 'admin' ? 'Platform summary' : 'Your participation'}</h3>}
+      <button className="text-btn" onClick={download}><Icon name="download" size={18}/>Download summary CSV</button>
     </div>
-    <button className="secondary-btn" onClick={download}><Icon name="download" size={18}/>Download summary CSV</button>
-  </>
+    <dl className="metric-grid">
+      {visible.map(key => <div className="metric-card" key={key}>
+        <dt><span className="metric-icon"><Icon name={metrics[key][1]} size={18}/></span>{metrics[key][0]}</dt>
+        <dd>{value(key).toLocaleString('en-PH')}</dd>
+      </div>)}
+    </dl>
+  </div>
 }
 
 export function Metrics({ scope, orgId = null, revision = 0 }) {

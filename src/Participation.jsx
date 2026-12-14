@@ -40,21 +40,21 @@ export function EventJoin({ event, user, ready, remember, status }) {
     } finally { pending.current = false }
   }
 
-  if (status !== 'Upcoming') return <p>Registration closed</p>
-  if (!ready || (user && state === 'loading')) return <p role="status">Checking registration…</p>
+  if (status !== 'Upcoming') return <p className="notice">Registration closed</p>
+  if (!ready || (user && state === 'loading')) return <p className="notice" role="status">Checking registration…</p>
   if (user && ['confirmed', 'registered'].includes(state)) return <div className="join-panel">
     <p className="work-message" role="status">{state === 'confirmed' ? 'Registration confirmed.' : 'You are registered.'}</p>
     <a className="secondary-btn" href="#participation">View my activities</a>
   </div>
-  if (state === 'closed') return <p role="alert">Registration has closed. Check the latest schedule.</p>
-  if (state === 'full' || event.remaining === 0) return <p role="status">This activity is full.</p>
+  if (state === 'closed') return <p className="work-message" role="alert">Registration has closed. Check the latest schedule.</p>
+  if (state === 'full' || event.remaining === 0) return <p className="notice" role="status">This activity is full.</p>
   if (!user) return <a className="primary-btn" href="#account" onClick={remember}>Sign in to register</a>
   if (state === 'profile') return <a className="primary-btn" href="#profile-workspace" onClick={remember}>Save a display name to register</a>
   if (state === 'unavailable') return <div className="join-panel">
-    <p role="alert">We could not verify your registration. Check your connection and try again.</p>
+    <p className="work-message" role="alert">We could not verify your registration. Check your connection and try again.</p>
     <button className="secondary-btn" onClick={() => setRetry(n => n + 1)}>Check registration</button>
   </div>
-  return <button className="primary-btn" disabled={state === 'busy'} onClick={join}>
+  return <button className="primary-btn" aria-busy={state === 'busy'} disabled={state === 'busy'} onClick={join}>
     {state === 'busy' ? 'Registering…' : 'Register for event'}
   </button>
 }
