@@ -23,9 +23,9 @@ function Roster({ rows, eventId }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  if (!rows.length) return <p>No participants yet.</p>
+  if (!rows.length) return <p className="empty" role="status">No participants yet.</p>
   return <>
-    <div className="filters">
+    <div className="form-two">
       <label>Search volunteers<input type="search" value={query} onChange={e => { setQuery(e.target.value); setLimit(25) }}/></label>
       <label>Registration status<select value={status} onChange={e => { setStatus(e.target.value); setLimit(25) }}>
         <option value="">All registrations</option>
@@ -33,11 +33,12 @@ function Roster({ rows, eventId }) {
         <option value="withdrawn">Withdrawn</option>
       </select></label>
     </div>
-    <ul className="participant-list">{matches.slice(0, limit).map(row => <li key={row.id}>
-      <strong>{row.volunteer_name}</strong>
-      <span className={'status-tag ' + (row.status === 'registered' ? 'review-approved' : '')}>{row.status}</span>
-    </li>)}</ul>
-    {!matches.length ? <p role="status">No matching volunteers.</p> : <>
+    {!matches.length ? <p className="empty" role="status">No matching volunteers.</p> : <>
+      <p className="count" role="status">Showing {Math.min(limit, matches.length)} of {matches.length} {matches.length === 1 ? 'registration' : 'registrations'}</p>
+      <ul className="participant-list">{matches.slice(0, limit).map(row => <li key={row.id}>
+        <strong>{row.volunteer_name}</strong>
+        <span className={'status-tag ' + (row.status === 'registered' ? 'review-approved' : '')}>{row.status}</span>
+      </li>)}</ul>
       <div className="work-actions">
         {matches.length > limit && <button type="button" className="secondary-btn" onClick={() => setLimit(limit + 25)}>Show more</button>}
         <button type="button" className="secondary-btn" onClick={download}><Icon name="download" size={18}/>Download participant CSV ({matches.length})</button>
@@ -111,22 +112,35 @@ export default function ParticipantManager({ event, onCount, revision }) {
     }
   }
 
+  const canPost = event.review_status === 'approved' && event.lifecycle_status === 'scheduled'
   return <details onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary>Participants and announcements</summary>
-    <button className="secondary-btn" disabled={loading || busy} onClick={() => { setMessage(''); setRefresh(n => n + 1) }}>
-      <Icon name="refresh" size={17}/>Refresh participant list
-    </button>
-    {loading && <p role="status">Loading participants…</p>}
-    {data && <Roster rows={data.rows} eventId={event.id}/>}
-    {message && <p role="status" className="work-message">{message}</p>}
-    {error && <p role="alert" className="work-message">{error}</p>}
-    {event.review_status === 'approved' && event.lifecycle_status === 'scheduled' &&
-      <form className="work-form" onSubmit={post}>
-        <label>Announcement to registered volunteers<textarea name="message" minLength={3} maxLength={1500} readOnly={busy} required/></label>
+    <summary><Icon name="users" size={18}/> Participants and announcements</summary>
+    <section className="host-section">
+      <div className="section-heading">
+        <h4>Participant list</h4>
+        <button className="secondary-btn" disabled={loading || busy} onClick={() => { setMessage(''); setRefresh(n => n + 1) }}>
+          <Icon name="refresh" size={18}/>Refresh participant list
+        </button>
+      </div>
+      {loading && <p role="status">Loading participants…</p>}
+      {data && <Roster rows={data.rows} eventId={event.id}/>}
+      {!data && error && <p role="alert" className="work-message">{error}</p>}
+    </section>
+    {(canPost || data) && <section className="host-section host-divider">
+      <h4>Announcements</h4>
+      {canPost && <form className="work-form" onSubmit={post}>
+        <label>Announcement to registered volunteers
+          <textarea name="message" minLength={3} maxLength={1500} readOnly={busy} required/>
+        </label>
         <button className="primary-btn" disabled={busy}>{busy ? 'Publishing…' : 'Publish announcement'}</button>
       </form>}
-    {data?.announcements.map(a => <p key={a.id} className="event-instructions">
-      <strong>{displayManila(a.created_at)}</strong> · {a.message}
-    </p>)}
+      {message && <p role="status" className="work-message">{message}</p>}
+      {data && error && <p role="alert" className="work-message">{error}</p>}
+      {data && !data.announcements.length && !loading && <p className="field-help">No announcements yet.</p>}
+      {data?.announcements.map(a => <div className="host-update" key={a.id}>
+        <time className="field-help" dateTime={a.created_at}>{displayManila(a.created_at)} · Philippine time</time>
+        <p className="event-instructions">{a.message}</p>
+      </div>)}
+    </section>}
   </details>
 }

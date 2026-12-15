@@ -18,7 +18,7 @@ Vite compiles these settings into public assets. Keep account passwords, databas
 1. Configure the Supabase Auth site URL and allow only intended confirmation redirects. Keep email confirmation enabled where required.
 2. Choose **Create account** and use a unique, strong password. If prompted, check the inbox and spam folder, follow the confirmation link and sign in. An unconfirmed sign-in offers a resend action.
 3. Open **My profile**, enter a display name of 2–100 characters and save. Registration copies this name to the host's private roster. Later profile edits leave prior registrations intact.
-4. Sign out from **My workspace** on shared devices. Sign-out targets the current browser session. Sign in again if the session expires.
+4. On shared devices, choose **Sign out** at the bottom of the workspace navigation. On small screens, tap the current section name to show it. Sign-out targets the current browser session. Sign in again if the session expires.
 
 The app uses one Supabase Auth subscription. Hosted confirmation delivery and recovery redirects need separate verification. Password recovery has no in-app flow in this revision.
 

@@ -16,7 +16,7 @@ Prefix every test event and group with **DEMO**. State in the description that n
 
 1. **Owner** — Submit **DEMO Community Group** in **Organizations**. Have the administrator approve it, then refresh the organization list.
 2. **Delegated organizer** — Agree to the role and privately share the ID from **My profile**. The owner adds this account as **Organizer** and confirms consent. Keep the volunteer outside the group.
-3. **Organizer** — Choose **Create an event → An organization I manage**, select the group and submit **DEMO Neighborhood cleanup**. Repeat the public visibility and approval checks.
+3. **Organizer** — Choose **Create an event → Event host → Organization**, select the group and submit **DEMO Neighborhood cleanup**. Repeat the public visibility and approval checks.
 4. **Volunteer** — Register without joining the group. Verify that the authorized organizer sees the participant, while an unrelated account cannot open management or administrator functions.
 
 ## 3. Changes, records and cleanup

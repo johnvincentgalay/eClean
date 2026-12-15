@@ -13,9 +13,11 @@ function Header({ hash, user }) {
   const current = isWorkspace(hash) ? '#account' : hash.startsWith('#activity/') ? '#events' : hash || '#main'
   const nav = [...links, ...(user ? [['#account', 'My workspace']] : [['#account', 'Sign in'], ['#signup', 'Create account']])]
   useEffect(() => setOpen(false), [hash])
-  return <header className="site-header" onKeyDown={e => {
-    if (open && e.key === 'Escape') { setOpen(false); toggle.current.focus() }
-  }}>
+  return <header className="site-header"
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+    onKeyDown={e => {
+      if (open && e.key === 'Escape') { setOpen(false); toggle.current.focus() }
+    }}>
     <div className="shell nav">
       <a className="brand" href="#main" aria-label="eClean home" onClick={() => setOpen(false)}>
         <span className="brand-mark"><Icon name="leaf" size={26}/></span>eClean
@@ -39,7 +41,7 @@ function Welcome() {
     <div className="hero-copy">
       <p className="eyebrow"><Icon name="pin" size={17}/>Iligan City, Philippines</p>
       <h1>Small actions.<br/><span>Cleaner communities.</span></h1>
-      <p className="intro">Join a local cleanup, plant trees or start an environmental activity with your neighbors in Iligan City.</p>
+      <p className="intro">Find a cleanup, plant trees or organize an activity with your neighbors in Iligan City.</p>
       <div className="hero-actions">
         <a className="primary-btn" href="#events">Explore activities <Icon name="arrow" size={18}/></a>
         <a className="secondary-btn" href="#event-create"><Icon name="plus" size={18}/>Host an activity</a>
@@ -81,7 +83,7 @@ export default function App() {
   }, [])
   useEffect(() => {
     const main = document.getElementById('main')
-    if (hash) main?.focus({ preventScroll: true })
+    if (hash && !(workspace && document.getElementById('workspace-panel'))) main?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
     document.title = (workspace ? 'Workspace' : details ? 'Activity details' : home ? 'Environmental activities in Iligan City'
       : hash === '#organizers' ? 'For organizers' : 'Explore activities') + ' | eClean'
@@ -92,6 +94,8 @@ export default function App() {
     if (!workspace) { destination.current = null; return }
     if (!auth.ready) return
     if (!auth.user && !['#account', '#signup'].includes(hash)) destination.current = hash
+    // A direct workspace sign-in already landed on its destination.
+    if (auth.user && destination.current === hash) destination.current = null
     if (auth.user && destination.current && ['#account', '#signup'].includes(hash)) {
       window.location.replace(destination.current)
       destination.current = null
@@ -102,7 +106,11 @@ export default function App() {
   }
   return <>
     <a className="skip" href="#main" onClick={e => {
-      if (!home) { e.preventDefault(); document.getElementById('main').focus() }
+      if (!home) {
+        e.preventDefault()
+        const content = document.getElementById('workspace-panel') || document.getElementById('main')
+        content.focus()
+      }
     }}>Skip to content</a>
     <Header hash={hash} user={auth.user}/>
     <main id="main" tabIndex={-1} className={'shell ' + (workspace ? 'workspace-page' : 'public-page')}>

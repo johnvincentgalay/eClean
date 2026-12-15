@@ -6,22 +6,20 @@ import EventWorkspace from './EventWorkspace.jsx'
 import MyActivities from './MyActivities.jsx'
 import LocationSuggestions from './LocationSuggestions.jsx'
 import AdminDashboard, { Metrics } from './Dashboards.jsx'
+import Icon from './Icon.jsx'
 import WorkspaceNav, { useWorkspaceNavigation } from './WorkspaceNav.jsx'
 
 export default function Account({ user, ready, expired, signingOut, signOut, signOutError, hash, onProfileSaved }) {
-  if (!supabase) return <section className="workspace" id="account">
-    <h1>Community workspace</h1>
+  if (!supabase) return <section className="workspace work-card auth-card" id="account">
+    <Icon name="users" size={28}/><h1>Community workspace</h1>
     <p className="notice">This preview uses fictional activities. Sign-in requires a configured Supabase project. <a href="#events">Explore examples</a></p>
   </section>
   if (!ready) return <p role="status">Checking your session…</p>
   return <section className="workspace" id="account">
     {signOutError && <p role="alert" className="work-message">{signOutError}</p>}
     {user ? <>
-      <div className="section-heading">
-        <h1>Community workspace</h1>
-        <button className="secondary-btn" disabled={signingOut} onClick={signOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
-      </div>
-      <Workspace key={user.id} user={user} hash={hash} onProfileSaved={onProfileSaved} />
+      <h1 className="sr-only">Community workspace</h1>
+      <Workspace signOut={signOut} signingOut={signingOut} key={user.id} user={user} hash={hash} onProfileSaved={onProfileSaved} />
     </> : <AuthForm signup={hash === '#signup'} expired={expired} />}
   </section>
 }
@@ -98,7 +96,7 @@ function AuthForm({ signup, expired }) {
   </div>
 }
 
-function Workspace({ user, hash, onProfileSaved }) {
+function Workspace({ user, hash, onProfileSaved, signOut, signingOut }) {
   const [identity, setIdentity] = useState(null)
   const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -120,10 +118,12 @@ function Workspace({ user, hash, onProfileSaved }) {
     return () => controller.abort()
   }, [user.id, revision])
 
-  if (failed) return <p className="work-message" role="alert">
-    We could not load your account. <button className="secondary-btn" onClick={() => setRevision(n => n + 1)}>Retry</button>
-  </p>
-  if (!identity) return <p role="status">Loading workspace…</p>
+  if (!identity || failed) return <div className="section-heading">
+    {failed ? <p className="work-message" role="alert">
+      We could not load your account. <button className="secondary-btn" onClick={() => setRevision(n => n + 1)}>Retry</button>
+    </p> : <p role="status">Loading workspace…</p>}
+    <button className="secondary-btn" disabled={signingOut} onClick={signOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+  </div>
   const { profile, admin } = identity
   function saveProfile(profile) {
     setIdentity({ profile, admin })
@@ -131,19 +131,21 @@ function Workspace({ user, hash, onProfileSaved }) {
   }
 
   return <div className="workspace-layout">
-    <WorkspaceNav sections={sections} active={active} />
-    <div className="workspace-content" id="workspace-panel" tabIndex={-1}>
-      {active !== 'workspace-overview' && <a className="workspace-return secondary-btn" href="#account">Back to workspace overview</a>}
+    <WorkspaceNav sections={sections} active={active} create={hash === '#event-create'} signOut={signOut} signingOut={signingOut}/>
+    <div className="workspace-content" id="workspace-panel" tabIndex={-1}
+      role="region" aria-label={hash === '#event-create' ? 'Create an event' : sections.find(section => section.id === active).label + ' workspace'}>
       {active === 'workspace-overview' && <section id="workspace-overview" aria-label="Volunteer overview">
-        <div className="panel-heading">
+        <div className="welcome-panel">
+          <p className="eyebrow"><Icon name="pin" size={17}/>Iligan City</p>
           <h2>{profile ? 'Welcome, ' + profile.display_name : 'Welcome to eClean'}</h2>
-          <p>Track your participation or organize an activity in Iligan City.</p>
-        </div>
-        {!profile && <p className="notice">Save a display name before registering for an activity. <a href="#profile-workspace">Set up your profile</a></p>}
-        <div className="quick-actions">
-          <a className="primary-btn" href="#events">Find an activity</a>
-          <a className="secondary-btn" href="#participation">View my registrations</a>
-          <a className="secondary-btn" href="#event-create">Create an event</a>
+          <p>{profile ? 'Find your next activity or bring volunteers together for a project of your own.'
+            : 'Save a display name so hosts can identify you when you register.'}</p>
+          <div className="quick-actions">
+            {!profile && <a href="#profile-workspace" className="primary-btn"><Icon name="person" size={18}/>Set up your profile</a>}
+            <a className={profile ? 'primary-btn' : 'secondary-btn'} href="#events"><Icon name="search" size={18}/>Find an activity</a>
+            <a className="secondary-btn" href="#participation"><Icon name="calendar" size={18}/>View my registrations</a>
+            <a className="secondary-btn" href="#event-create"><Icon name="plus" size={18}/>Create an event</a>
+          </div>
         </div>
         <Metrics scope="volunteer" revision={revision} />
       </section>}
@@ -234,9 +236,9 @@ function Profile({ user, profile, onSave }) {
     <div className="panel-heading"><h2>Account and profile</h2><p>Signed in as {user.email}</p></div>
     <article className="work-card">
       <h3>Volunteer profile</h3>
-      <p>Hosts see your display name when you register. Changes apply to new registrations.</p>
+      <p id="name-hint">Hosts see your display name when you register. Changes apply to new registrations.</p>
       <form onSubmit={save} className="work-form">
-        <label>Display name<input name="name" autoComplete="nickname" defaultValue={profile?.display_name || ''}
+        <label>Display name<input name="name" aria-describedby="name-hint" autoComplete="nickname" defaultValue={profile?.display_name || ''}
           minLength={2} maxLength={100} readOnly={busy} required /></label>
         {error && <p className="work-message" role="alert">{error}</p>}
         {message && <p className="work-message" role="status">{message}</p>}

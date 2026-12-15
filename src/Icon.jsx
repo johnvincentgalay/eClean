@@ -1,5 +1,8 @@
 // Consistent, dependency-free outline icons. Always paired with visible text.
 const paths={
+ chevron:<path d="m6 9 6 6 6-6"/>,
+ signout:<path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>,
+ speaker:<path d="M15 5 8 9H3v6h5l7 4V5ZM6 15l2 5h3l-2-4m10-7a5 5 0 0 1 0 6"/>,
  person:<><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></>,
  back:<path d="M21 12H4m6-6-6 6 6 6"/>,
  menu:<path d="M3 6h18M3 12h18M3 18h18"/>,

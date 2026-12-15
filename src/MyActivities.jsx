@@ -38,7 +38,7 @@ function Registration({ row, data, revision, busy, withdraw }) {
   const registered = row.status === 'registered'
   const announcements = data.announcements.filter(a => a.event_id === row.event_id)
   const updates = data.updates.filter(u => u.event_id === row.event_id)
-  return <article className="work-card">
+  return <article className="work-card registration-record">
     <div className="section-heading">
       <h3>{event?.title || 'Activity unavailable'}</h3>
       <div className="record-status">
@@ -47,20 +47,22 @@ function Registration({ row, data, revision, busy, withdraw }) {
       </div>
     </div>
     {event && <>
-      <p className="location"><Icon name="pin" size={18}/>{event.location}</p>
-      <p>{displayManila(event.starts_at)} – {displayManila(event.ends_at)}</p>
+      <div className="record-facts">
+        <p className="location"><Icon name="calendar" size={18}/>{displayManila(event.starts_at)} – {displayManila(event.ends_at)} · PHT</p>
+        <p className="location"><Icon name="pin" size={18}/>{event.location}</p>
+      </div>
       {event.lifecycle_status === 'canceled'
-        ? <p className="notice">The host canceled this activity. Do not attend.</p>
-        : event.review_status !== 'approved' && <p className="notice">
+        ? <p className="notice warning-note">The host canceled this activity. Do not attend.</p>
+        : event.review_status !== 'approved' && <p className="notice warning-note">
           {event.review_status === 'rejected' ? 'The new schedule was rejected.' : 'The new schedule is awaiting review.'} Wait for an approved schedule before attending.
         </p>}
     </>}
     {registered && <>
-      {announcements.length > 0 && <div>
-        <strong>Organizer announcements</strong>
+      {announcements.length > 0 && <div className="announcement-block">
+        <h4><Icon name="speaker" size={18}/> Organizer announcements</h4>
         {announcements.map(a => <div key={a.id}>
           <p className="event-instructions">{a.message}</p>
-          <small>{displayManila(a.created_at)}</small>
+          <small><time dateTime={a.created_at}>{displayManila(a.created_at)}</time> · PHT</small>
         </div>)}
       </div>}
       {updates.length > 0 && <details>
@@ -74,7 +76,7 @@ function Registration({ row, data, revision, busy, withdraw }) {
     </>}
     <div className="work-actions">
       {event?.review_status === 'approved' && <a className="secondary-btn" href={'#activity/' + row.event_id}>View activity</a>}
-      {canWithdraw(row) && <button className="secondary-btn danger-btn" disabled={!!busy} onClick={() => withdraw(row)}>
+      {canWithdraw(row) && <button className="danger-btn" disabled={!!busy} onClick={() => withdraw(row)}>
         {busy === row.id ? 'Withdrawing…' : 'Withdraw registration'}
       </button>}
     </div>
@@ -130,9 +132,9 @@ export default function MyActivities({ user }) {
   return <section id="participation" aria-label="Volunteer participation">
     <div className="panel-heading">
       <h2>My activities</h2>
-      <p>Check announcements, schedule changes and attendance. Completed activities include any reports and certificates. All times are Philippine time.</p>
+      <p>Check schedules, host updates and attendance. Find reports and certificates under Completed. All times are Philippine time.</p>
     </div>
-    <div className="section-heading">
+    <div className="section-heading record-filter">
       <label>Registration status
         <select value={filter} onChange={e => setFilter(e.target.value)}>
           {filters.map(value => <option key={value}>{value}</option>)}
@@ -150,10 +152,13 @@ export default function MyActivities({ user }) {
       <h3>No registrations yet</h3><p>Find an approved activity to start volunteering.</p>
       <a className="primary-btn" href="#events">Explore activities</a>
     </div>}
-    {data?.registrations.length > 0 && !visible.length && <div className="empty">
+    {data?.registrations.length > 0 && !visible.length && <div className="empty" role="status">
       <p>No registrations match this status.</p>
       <button className="secondary-btn" onClick={() => setFilter(filters[0])}>Show all registrations</button>
     </div>}
+    {visible?.length > 0 && <p className="count" role="status">
+      {visible.length} {visible.length === 1 ? 'registration' : 'registrations'}
+    </p>}
     {visible?.map(row => <Registration key={row.id} row={row} data={data} revision={revision} busy={busy} withdraw={withdraw}/>)}
   </section>
 }

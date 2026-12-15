@@ -19,7 +19,7 @@ npm run build
 npm audit --audit-level=high
 ```
 
-See [verification](docs/verification.md) for browser and database checks. The [release guide](docs/release.md) separates isolated tests from hosted acceptance.
+See the [Milestone 15 report and screenshots](docs/ui-verification.md) for interface checks and [earlier verification](docs/verification.md) for the database rehearsal. The [release guide](docs/release.md) separates isolated tests from hosted acceptance.
 
 ## Try the workflow
 
@@ -32,7 +32,7 @@ The [demo guide](docs/demo.md) covers both types of host. All event times use As
 
 ## Release status
 
-On 13 December 2026 the [hosted prototype](https://eclean.johnvincent-galay.workers.dev) served commit `3bfdea4` with nine hosted database migrations. This revision includes changes beyond that deployment. The SQL in `supabase/candidates` remains separate from hosted history. Never rerun recorded migrations or put privileged keys in browser settings.
+On 14 December 2026 the [hosted prototype](https://eclean.johnvincent-galay.workers.dev) served [746121f](https://github.com/johnvincentgalay/eClean/commit/746121f4304794017eb86c9c1196a84f978f97f5) with nine recorded migrations. This is the starting point for Milestone 15. See [deployment evidence](docs/hosted-baseline.md). The SQL in `supabase/candidates` remains separate from hosted history. Never rerun recorded migrations or put privileged keys in browser settings.
 
 - [System audit](docs/system-audit.md) · [Hosted baseline](docs/hosted-baseline.md) · [Database design](docs/database-design.md)
 - [Navigation](docs/ui-organization.md) · [Participation](docs/participation.md) · [Moderation](docs/dashboards.md) · [Completion and evidence](docs/completion.md)

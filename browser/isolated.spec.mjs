@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { checkControls } from './layout.mjs'
 import { readFile } from 'node:fs/promises'
 
 // The browser uses the production HTTPS-only client. Route only the dummy origin
@@ -37,10 +38,17 @@ async function layouts(page, name) {
       return document.documentElement.scrollWidth - innerWidth
     })
     expect.soft(overflow, name + ' overflows at ' + width).toBeLessThanOrEqual(1)
+    await checkControls(page, name + ' ' + width)
     if ([320, 768, 1280].includes(width))
       await page.screenshot({path:'browser-results/' + name + '-' + width + '.png', fullPage:true})
   }
   await page.setViewportSize(original)
+  if (process.env.ECLEAN_AXE) {
+    // Optional local axe-core bundle. Keep rendered user data out of reports.
+    if (!await page.evaluate(() => !!window.axe)) await page.addScriptTag({path: process.env.ECLEAN_AXE})
+    const violations = await page.evaluate(async () => (await window.axe.run()).violations.map(v => v.id))
+    expect.soft(violations, 'Accessibility check for ' + name).toEqual([])
+  }
 }
 
 async function signIn(page, role) {
@@ -73,6 +81,21 @@ test.beforeAll(async ({browser, baseURL}) => {
   for (const role of ['host','admin','organizer','volunteer','guest']) {
     const page = await browser.newPage({baseURL, timezoneId:'America/Los_Angeles'})
     page.setDefaultTimeout(8000)
+    page.on('console', message => {
+      if (message.type() !== 'error') return
+      // Deliberate denials below generate Chromium network diagnostics.
+      if (!message.text().startsWith('Failed to load resource:')) errors.push('Console error on ' + role)
+    })
+    page.on('response', response => {
+      if (response.status() < 400) return
+      const status = response.status()
+      const path = new URL(response.url()).pathname
+      // Invalid login, full registration and the directory retry fixture.
+      if (role === 'guest' && status === 400 && path === '/auth/v1/token') return
+      if (role === 'volunteer' && status === 400 && path === '/rest/v1/rpc/set_event_registration') return
+      if (role === 'host' && status === 403 && path === '/rest/v1/events') return
+      errors.push('Unexpected HTTP ' + status + ' for ' + role)
+    })
     page.on('pageerror', error => errors.push(error.name))
     page.on('dialog', dialog => dialog.accept())
     // Keep the entire run local even if the developer has unrelated .env files.
@@ -141,6 +164,9 @@ async function create(page, title, org, planting = false) {
     await page.reload()
     await expect(form.locator('[name=title]')).toHaveValue(title)
     await expect(form.locator('[name=permission]')).not.toBeChecked()
+    await expect(form.getByText('Draft saved in this tab.')).toBeVisible()
+    await form.getByRole('button', {name:/3. Safety/}).click()
+    await expect(form.getByRole('checkbox').first()).toBeFocused()
     await layouts(page,'create')
   }
   for (const box of await form.getByRole('checkbox').all()) await box.check()
@@ -242,6 +268,11 @@ test('B · approved organization delegates hosting and accepts a nonmember', asy
   await button(org,'Add member').click()
   await expect(org).toContainText(id)
   await layouts(host,'organizations')
+  await section(host,'event-workspace')
+  const summary = host.locator('details').filter({hasText:organization + ' · Activity overview'})
+  await summary.locator('summary').click()
+  await expect(summary.locator('.metric-grid')).toBeVisible()
+  await layouts(host,'organization-summary')
   await create(organizer, hosted, organization)
   await review(admin,'Events',hosted)
   await join(volunteer, hosted)
@@ -277,6 +308,7 @@ test('C · withdrawal, renewed review, cancellation, attendance and certificate'
   await ended.locator('summary').filter({hasText:/Attendance and event completion/i}).click()
   await expect(button(ended,'Complete event')).toBeDisabled()
   await ended.locator('[name=minutes]').fill('90')
+  await layouts(host, 'attendance')
   await button(ended,'Save attendance').click()
   await expect(button(ended,'Complete event')).toBeEnabled()
   const downloading = host.waitForEvent('download')
@@ -288,6 +320,7 @@ test('C · withdrawal, renewed review, cancellation, attendance and certificate'
   await ended.locator('[name=before]').fill('https://example.com/demo-before.jpg')
   await button(ended,'Complete event').click()
   await expect(ended.getByRole('alert')).toContainText('Confirm permission')
+  await layouts(host, 'completion-error')
   await ended.locator('[name=consent]').check()
   await ended.locator('[name=certificates]').check()
   await button(ended,'Complete event').click()
@@ -300,6 +333,26 @@ test('C · withdrawal, renewed review, cancellation, attendance and certificate'
   await expect(record.getByRole('link',{name:/Before activity photo/})).toHaveAttribute('href','https://example.com/demo-before.jpg')
   await expect(record).toContainText('1h 30m')
   await layouts(volunteer, 'certificate')
+  // Observe the print-only layout without opening an operating-system dialog.
+  await volunteer.emulateMedia({media:'print'})
+  const printed = await record.evaluate(article => {
+    const original = window.print
+    let result
+    window.print = () => {
+      const visible = selector => document.querySelector(selector).getClientRects().length > 0
+      result = {
+        record: visible('.certificate-print .certificate-body'),
+        navigation: visible('.site-header'),
+        action: visible('.certificate-print button')
+      }
+    }
+    try { article.querySelector('.certificate-wrap button').click() }
+    finally { window.print = original }
+    return result
+  })
+  expect(printed).toEqual({record:true, navigation:false, action:false})
+  await volunteer.emulateMedia({media:'screen'})
+  await expect(volunteer.locator('.certificate-print')).toHaveCount(0)
 })
 
 test('D · unrelated account cannot open administration or another host’s event list', async () => {
@@ -332,6 +385,10 @@ test('E · a suggestion is reviewed before publication and stays separate from e
   await section(host,'account')
   await expect(host.getByText('Welcome, Demo host')).toBeVisible()
   await layouts(host,'overview')
+  await section(admin, 'admin-workspace')
+  await admin.getByRole('button', {name:/Review history/i}).click()
+  await expect(admin.getByRole('article').first()).toBeVisible()
+  await layouts(admin, 'review-history')
   await section(host,'profile-workspace')
   await expect(host.getByLabel('Display name')).toHaveValue('Demo host')
   await layouts(host,'profile')
@@ -403,4 +460,104 @@ test('E · directory loading, simulated request failure and successful retry', a
   await button(host,'Retry').click()
   await expect(entry(host,hosted)).toBeVisible()
   await expect(host.getByRole('alert')).toHaveCount(0)
+})
+
+test('Mobile workspace menu supports keyboard, focus, role restrictions and history', async () => {
+  const page = pages.volunteer
+  await page.setViewportSize({width:375, height:812})
+  await section(page, 'workspace-overview')
+  const nav = page.getByRole('navigation',{name:'Workspace navigation'})
+  const toggle = nav.getByRole('button',{name:/Workspace sections/})
+  const panel = page.locator('#workspace-panel')
+  await expect(toggle).toHaveAttribute('aria-expanded','false')
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(nav.getByRole('link',{name:'Overview'})).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(nav.getByRole('link')).toHaveCount(6)
+  await expect(nav.getByText('Administration')).toHaveCount(0)
+  await layouts(page, 'workspace-menu')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(toggle).toHaveText('My activities')
+  await expect(panel).toBeFocused()
+  await expect(toggle).toHaveAttribute('aria-expanded','false')
+  await page.goBack()
+  await expect(toggle).toHaveText('Overview')
+  await page.goForward()
+  await expect(toggle).toHaveText('My activities')
+  await expect(panel).toBeFocused()
+  await page.setViewportSize({width:1280,height:900})
+  await expect(nav.getByRole('link',{name:'My activities'})).toHaveAttribute('aria-current','page')
+})
+
+test('Event checklist supports invalid fields, section jumps and safe discard', async () => {
+  const page = pages.volunteer
+  await page.setViewportSize({width:320,height:800})
+  await section(page,'event-create')
+  const form = page.locator('.event-create-form')
+  await button(form, 'Submit event for review').click()
+  await expect(form.locator('[name=title]')).toBeFocused()
+  await expect(form.locator('[name=title]')).toHaveAttribute('aria-invalid','true')
+  await form.locator('[name=title]').fill('Demonstration ' + 'x'.repeat(70))
+  await form.getByRole('button', {name:/2. Participants/}).click()
+  await expect(form.locator('[name=supplies]')).toBeFocused()
+  await layouts(page, 'create-validation')
+  await button(form,'Discard draft').click()
+  await expect(form.locator('[name=host_type]')).toBeFocused()
+  await expect(form.locator('[name=title]')).toHaveValue('')
+})
+
+test('A direct workspace sign-in does not capture later overview visits', async () => {
+  const page = pages.host
+  await section(page,'event-create')
+  await page.getByLabel('Email', {exact:true}).fill('host@example.com')
+  await page.locator('input[name=password]').evaluate((input, password) => { input.value = password }, process.env.ECLEAN_QA_PASSWORD)
+  await button(page, 'Sign in').click()
+  await expect(page.locator('.event-create-form')).toBeVisible()
+  await section(page,'account')
+  await expect(page.locator('#workspace-overview')).toBeVisible()
+  await page.setViewportSize({width:1024,height:720})
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  await expect(page.locator('.section-switch')).toBeVisible()
+  await checkControls(page, 'Workspace at 200% text')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
+})
+
+test('Unavailable tab storage warns before leaving and preserves the draft on cancel', async () => {
+  const page = pages.volunteer
+  await section(page,'event-create')
+  const title = page.locator('.event-create-form [name=title]')
+  await expect(title).toBeVisible()
+  // Keep the Auth session and other storage working. Simulate a failed draft write only.
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function(key, value) {
+      if (this === sessionStorage && key.startsWith('eclean:event-draft:')) throw new DOMException('Full', 'QuotaExceededError')
+      return original.call(this, key, value)
+    }
+    const confirm = window.confirm
+    window.confirm = () => false
+    window.restoreDraftTest = () => {
+      Storage.prototype.setItem = original
+      window.confirm = confirm
+      delete window.restoreDraftTest
+    }
+  })
+  try {
+    await title.fill('Demonstration garden')
+    await expect(page.getByRole('alert')).toContainText('Draft storage is unavailable')
+    await page.getByRole('link', {name:'Back to my events'}).click()
+    await expect(page).toHaveURL(/#event-create$/)
+    await expect(title).toHaveValue('Demonstration garden')
+  } finally {
+    await page.evaluate(() => window.restoreDraftTest())
+  }
+  await title.fill('Demonstration garden cleanup')
+  await expect(page.getByText('Draft saved in this tab.')).toBeVisible()
+  await button(page, 'Discard draft').click()
 })
