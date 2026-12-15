@@ -93,10 +93,10 @@ export default function App() {
   useEffect(() => {
     if (!workspace) { destination.current = null; return }
     if (!auth.ready) return
-    if (!auth.user && !['#account', '#signup'].includes(hash)) destination.current = hash
+    if (!auth.user && !['#account', '#signup', '#forgot-password'].includes(hash)) destination.current = hash
     // A direct workspace sign-in already landed on its destination.
     if (auth.user && destination.current === hash) destination.current = null
-    if (auth.user && destination.current && ['#account', '#signup'].includes(hash)) {
+    if (auth.user && destination.current && ['#account', '#signup', '#forgot-password'].includes(hash)) {
       window.location.replace(destination.current)
       destination.current = null
     }

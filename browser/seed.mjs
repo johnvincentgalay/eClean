@@ -7,7 +7,7 @@ const {PGHOST, PGDATABASE, ECLEAN_QA_DIR, ECLEAN_QA_PASSWORD, ECLEAN_QA_ADMIN_PA
 assert(PGHOST === ECLEAN_QA_DIR && /^\/tmp\/eclean-qa\.[A-Za-z0-9]+$/.test(PGHOST) &&
   PGDATABASE === 'eclean_qa' && ECLEAN_QA_PASSWORD && ECLEAN_QA_ADMIN_PASSWORD)
 
-for (const role of ['host', 'admin', 'organizer', 'volunteer']) {
+for (const role of ['host', 'admin', 'organizer', 'volunteer', 'recovery', 'second', 'owner']) {
   const password = role === 'admin' ? ECLEAN_QA_ADMIN_PASSWORD : ECLEAN_QA_PASSWORD
   const result = await fetch('http://127.0.0.1:55487/signup', {
     method: 'POST',

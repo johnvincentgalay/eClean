@@ -16,10 +16,15 @@ async function localGateway(route) {
   delete headers.apikey
   if (headers.authorization === 'Bearer sb_publishable_local_qa') delete headers.authorization
   const path = pathname.replace(/^\/(auth|rest)\/v1\//, '/')
-  const response = await route.fetch({
-    url: 'http://127.0.0.1:' + port + path + search, headers, maxRedirects: 0
-  })
-  await route.fulfill({response})
+  try {
+    const response = await route.fetch({
+      url: 'http://127.0.0.1:' + port + path + search, headers, maxRedirects: 0
+    })
+    await route.fulfill({response})
+  } catch {
+    // Playwright's raw transport diagnostics can contain Authorization headers.
+    throw new Error('Local gateway request failed for ' + pathname)
+  }
 }
 
 const entry = (page, title) => page.getByRole('article').filter({has: page.getByRole('heading', {name:title, exact:true})})
@@ -560,4 +565,82 @@ test('Unavailable tab storage warns before leaving and preserves the draft on ca
   await title.fill('Demonstration garden cleanup')
   await expect(page.getByText('Draft saved in this tab.')).toBeVisible()
   await button(page, 'Discard draft').click()
+})
+
+test('G · private recovery email, one-time reset, persistence and session expiry', async ({browser, baseURL}) => {
+  const { recoveryMail } = await import('./recovery-mail.mjs')
+  const mail = await recoveryMail()
+  const page = await browser.newPage({baseURL})
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin === 'https://eclean.invalid') return localGateway(route)
+    return url.origin === baseURL ? route.continue() : route.abort()
+  })
+  try {
+    await section(page, 'account')
+    await page.getByRole('link', {name:'Forgot password?'}).click()
+    await layouts(page, 'forgot-password')
+    const send = async email => {
+      await page.getByLabel('Email').fill(email)
+      await button(page, 'Send reset link').click()
+      await expect(page.getByText(/If an account matches/)).toBeVisible()
+    }
+    await send('missing@example.com')
+    await section(page, 'account')
+    await section(page, 'forgot-password')
+    await send('recovery@example.com')
+    const verify = await mail.open()
+    const callback = await verify()
+    if (!callback.includes('type=recovery') || !callback.includes('reset=1')) throw Error('Unexpected recovery URL format')
+    await page.evaluate(url => location.replace(url), callback)
+    await expect(button(page,'Save new password')).toBeVisible()
+    expect(await page.evaluate(() => !location.hash && !localStorage.length)).toBeTruthy()
+    await layouts(page,'reset-password')
+    const password = crypto.randomUUID()
+    const fill = (field, value) => page.locator('input[name=' + field + ']').evaluate((input,v) => { input.value = v }, value)
+    await fill('password', password)
+    await fill('confirmation', crypto.randomUUID())
+    await button(page,'Save new password').click()
+    await expect(page.getByRole('alert')).toContainText('do not match')
+    await fill('confirmation', password)
+    await button(page,'Save new password').click()
+    await expect(page.getByRole('heading', {name:'Password changed'})).toBeVisible()
+    await page.getByRole('link',{name:'Back to sign in'}).click()
+    await page.getByLabel('Email').fill('recovery@example.com')
+    await fill('password', password)
+    await button(page,'Sign in').click()
+    const nav = page.getByRole('navigation', {name:'Workspace navigation'})
+    await expect(nav).toBeVisible()
+    await page.reload()
+    await expect(nav).toBeVisible()
+    // An invalid / reused link must not fall back to an existing session.
+    await page.evaluate(url => location.replace(url), await verify())
+    await expect(page.getByRole('alert')).toContainText('expired')
+    await expect(button(page,'Save new password')).toHaveCount(0)
+    await page.getByRole('link',{name:'Back to sign in'}).click()
+    await expect(nav).toBeVisible()
+    const logout = page.waitForResponse(r => new URL(r.url()).pathname === '/auth/v1/logout')
+    await button(page, 'Sign out').click()
+    await logout
+    await expect(button(page,'Sign in')).toBeVisible()
+    await section(page, 'admin-workspace')
+    await expect(nav).toHaveCount(0)
+    await signIn(page, 'second')
+    await section(page, 'profile-workspace')
+    await expect(page.getByLabel('Display name')).toBeVisible()
+    // Simulate an expired access token and an already revoked refresh token.
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(k => k.endsWith('-auth-token'))
+      const session = JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({...session, expires_at: 1, refresh_token: crypto.randomUUID()}))
+    })
+    await page.reload()
+    await expect(button(page,'Sign in')).toBeVisible()
+    await expect(page.getByLabel('Display name')).toHaveCount(0)
+    await signIn(page, 'second')
+  } finally {
+    await page.unrouteAll({behavior:'wait'})
+    mail.close()
+    await page.close()
+  }
 })

@@ -7,6 +7,7 @@ import MyActivities from './MyActivities.jsx'
 import LocationSuggestions from './LocationSuggestions.jsx'
 import AdminDashboard, { Metrics } from './Dashboards.jsx'
 import Icon from './Icon.jsx'
+import { ForgotPassword } from './PasswordRecovery.jsx'
 import WorkspaceNav, { useWorkspaceNavigation } from './WorkspaceNav.jsx'
 
 export default function Account({ user, ready, expired, signingOut, signOut, signOutError, hash, onProfileSaved }) {
@@ -17,7 +18,7 @@ export default function Account({ user, ready, expired, signingOut, signOut, sig
   if (!ready) return <p role="status">Checking your session…</p>
   return <section className="workspace" id="account">
     {signOutError && <p role="alert" className="work-message">{signOutError}</p>}
-    {user ? <>
+    {!user && hash === '#forgot-password' ? <ForgotPassword/> : user ? <>
       <h1 className="sr-only">Community workspace</h1>
       <Workspace signOut={signOut} signingOut={signingOut} key={user.id} user={user} hash={hash} onProfileSaved={onProfileSaved} />
     </> : <AuthForm signup={hash === '#signup'} expired={expired} />}
@@ -89,6 +90,7 @@ function AuthForm({ signup, expired }) {
       <button className="primary-btn" disabled={busy}>{busy ? 'Please wait…' : title}</button>
       {unconfirmedEmail && <button type="submit" className="secondary-btn" value="resend" formNoValidate>Resend confirmation email</button>}
     </form>
+    {!signup && <a className="password-link" href="#forgot-password">Forgot password?</a>}
     <a href={signup ? '#account' : '#signup'} className="secondary-btn" aria-disabled={busy}
       onClick={e => { if (busy) e.preventDefault() }}>
       {signup ? 'Already registered? Sign in' : 'New to eClean? Create an account'}

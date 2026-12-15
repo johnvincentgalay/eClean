@@ -69,6 +69,8 @@ secret=$(openssl rand -hex 36)
   export GOTRUE_DB_DRIVER=postgres GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:$auth_password@127.0.0.1:$PGPORT/$PGDATABASE?sslmode=disable
   export GOTRUE_JWT_SECRET=$secret GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated
   export GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_MAILER_AUTOCONFIRM=true GOTRUE_DISABLE_SIGNUP=false
+  export GOTRUE_SMTP_HOST=127.0.0.1 GOTRUE_SMTP_PORT=55489 GOTRUE_SMTP_ADMIN_EMAIL=local@example.com
+  export GOTRUE_MAILER_URLPATHS_RECOVERY=/verify GOTRUE_URI_ALLOW_LIST=http://127.0.0.1:4174/?reset=1
   exec ./auth
 ) >"$work/auth.log" 2>&1 &
 auth_pid=$!

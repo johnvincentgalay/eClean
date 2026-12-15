@@ -9,7 +9,7 @@ export const workspaceSections = [
 ]
 
 export function isWorkspace(hash) {
-  return ['#account', '#signup', '#event-create'].includes(hash) ||
+  return ['#account', '#signup', '#forgot-password', '#event-create'].includes(hash) ||
     workspaceSections.some(section => hash === '#' + section.id)
 }
 
