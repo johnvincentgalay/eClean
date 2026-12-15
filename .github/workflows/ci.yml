@@ -101,6 +101,8 @@ jobs:
       - run: npx playwright test --config browser/playwright.config.mjs
       - name: Test signed-in roles against isolated Auth, PostgREST and PostgreSQL
         run: PATH="$(pg_config --bindir):$PATH" bash browser/isolated.sh
+      - name: Verify registration with email confirmation required
+        run: PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CONFIRMATION=1 bash browser/isolated.sh
       - name: Verify opt-in correction delivery in a second, disposable cluster
         run: PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CANDIDATES=1 bash browser/isolated.sh -g 'M16 C|M16 F|M16 H'
       - uses: actions/upload-artifact@v4

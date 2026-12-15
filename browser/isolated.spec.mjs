@@ -834,3 +834,54 @@ if (process.env.ECLEAN_QA_CANDIDATES === '1') {
     await page.close()
   })
 }
+
+if (process.env.ECLEAN_QA_CONFIRMATION === '1') {
+  test('M16 G confirmation · require a real local email link before workspace access', async () => {
+    const { recoveryMail } = await import('./recovery-mail.mjs')
+    const page = pages.guest
+    let mail = await recoveryMail()
+    const credentials = async () => {
+      await page.getByLabel('Email', {exact:true}).fill('confirm@example.com')
+      await page.locator('input[name=password]').evaluate((input,value) => { input.value = value }, process.env.ECLEAN_QA_PASSWORD)
+    }
+    try {
+      await section(page,'signup')
+      await credentials()
+      await button(page,'Create account').click()
+      await expect(page.getByRole('status')).toContainText('Check your inbox')
+      await mail.open()
+      mail.close()
+      await section(page,'account')
+      await credentials()
+      await button(page,'Sign in').click()
+      await expect(page.getByRole('alert')).toContainText('Confirm your email')
+      await expect(page.getByRole('navigation',{name:'Workspace navigation'})).toHaveCount(0)
+      mail = await recoveryMail()
+      // This isolated provider uses a one-second resend interval.
+      await new Promise(resolve => setTimeout(resolve,1100))
+      await button(page,'Resend confirmation email').click()
+      await expect(page.getByRole('status')).toContainText('Check your inbox')
+      const verify = await mail.open()
+      const callback = await verify()
+      if (!callback.includes('type=signup')) throw Error('Unexpected confirmation URL format')
+      // Open the email as a new document. Only changing the hash on the
+      // existing sign-in page would skip Supabase's startup callback.
+      await page.goto('about:blank')
+      await page.evaluate(url => location.replace(url), callback)
+      await expect(page.getByRole('link',{name:'My workspace'})).toBeVisible()
+      expect(await page.evaluate(() => !location.hash.includes('access_token'))).toBeTruthy()
+      await profile(page,'Confirmed volunteer')
+      await page.reload()
+      await expect(page.getByLabel('Display name')).toHaveValue('Confirmed volunteer')
+      await page.goto('about:blank')
+      await page.evaluate(url => location.replace(url), await verify())
+      await expect(page.getByRole('alert')).toContainText('expired')
+      await expect(page.getByText(/For account confirmation/)).toBeVisible()
+      await expect(button(page,'Save new password')).toHaveCount(0)
+      await page.getByRole('link',{name:'Back to sign in'}).click()
+      await expect(page.getByRole('navigation',{name:'Workspace navigation'})).toBeVisible()
+      // Let the authenticated overview finish its queries before closing the gateway.
+      await page.waitForLoadState('networkidle')
+    } finally { mail.close() }
+  })
+}

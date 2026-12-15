@@ -82,12 +82,13 @@ export default function ResetPassword() {
   return <main className="shell workspace-page">
     <section className="work-card auth-card">
       <p className="eyebrow">eClean · Account recovery</p>
-      <h1>{done ? 'Password changed' : 'Reset password'}</h1>
+      <h1>{done ? 'Password changed' : session === null ? 'Email link unavailable' : 'Reset password'}</h1>
       {done ? <p className="work-message" role="status">Your new password is ready. Sign in again to continue.</p>
         : session === undefined ? <p role="status">Checking your link…</p>
         : !session ? <>
-          <p role="alert" className="work-message">This email link is invalid, expired or already used. Request a new link and open it once.</p>
-          <a className="primary-btn" href="/#forgot-password">Request another link</a>
+          <p role="alert" className="work-message">This email link is invalid, expired or already used.</p>
+          <p>For account confirmation, go back to sign in. If your email still needs confirmation, choose <strong>Resend confirmation email</strong> after signing in.</p>
+          <a className="primary-btn" href="/#forgot-password">Request a password reset</a>
         </> : <form className="work-form" onSubmit={submit} aria-busy={busy}>
           <p>Change the password for <strong>{session.email}</strong>. Only continue if this is your account.</p>
           <label>New password<input name="password" type={show ? 'text' : 'password'} autoComplete="new-password" aria-describedby="reset-hint" required minLength={8} readOnly={busy}/></label>

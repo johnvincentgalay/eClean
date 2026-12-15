@@ -69,6 +69,10 @@ secret=$(openssl rand -hex 36)
   export GOTRUE_DB_DRIVER=postgres GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:$auth_password@127.0.0.1:$PGPORT/$PGDATABASE?sslmode=disable
   export GOTRUE_JWT_SECRET=$secret GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated
   export GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_MAILER_AUTOCONFIRM=true GOTRUE_DISABLE_SIGNUP=false
+  if [[ ${ECLEAN_QA_CONFIRMATION:-0} == 1 ]]; then
+    export GOTRUE_MAILER_AUTOCONFIRM=false GOTRUE_MAILER_URLPATHS_CONFIRMATION=/verify
+    export GOTRUE_SMTP_MAX_FREQUENCY=1s
+  fi
   export GOTRUE_SMTP_HOST=127.0.0.1 GOTRUE_SMTP_PORT=55489 GOTRUE_SMTP_ADMIN_EMAIL=local@example.com
   export GOTRUE_MAILER_URLPATHS_RECOVERY=/verify GOTRUE_URI_ALLOW_LIST=http://127.0.0.1:4174/?reset=1
   exec ./auth
@@ -106,5 +110,10 @@ fi
 export VITE_SUPABASE_URL=https://eclean.invalid VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_local_qa
 npm run build -- --outDir "$work/dist" --bypass-lock
 export ECLEAN_QA_PASSWORD=$(openssl rand -hex 28) ECLEAN_QA_ADMIN_PASSWORD=$(openssl rand -hex 28)
-node browser/seed.mjs
+if [[ ${ECLEAN_QA_CONFIRMATION:-0} == 1 ]]; then
+  # No auto-confirmed personas in this run. Only the loopback inbox is used.
+  set -- -g 'M16 G confirmation'
+else
+  node browser/seed.mjs
+fi
 npx --no-install playwright test --config browser/playwright.config.mjs "$@"
