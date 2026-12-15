@@ -81,6 +81,11 @@ sed -n '/^create schema storage/,$p' tests/db/bootstrap.sql | psql -Xq -v ON_ERR
 for migration in supabase/migrations/*.sql; do
   psql -Xq -v ON_ERROR_STOP=1 -1 -f "$migration"
 done
+if [[ ${ECLEAN_QA_CANDIDATES:-0} == 1 ]]; then
+  for candidate in supabase/candidates/*.sql; do
+    psql -Xq -v ON_ERROR_STOP=1 -1 -f "$candidate"
+  done
+fi
 (
   export PGRST_DB_URI=postgres://authenticator:$rest_password@127.0.0.1:$PGPORT/$PGDATABASE?sslmode=disable
   export PGRST_SERVER_HOST=127.0.0.1 PGRST_SERVER_PORT=55488 PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$secret
@@ -93,6 +98,11 @@ export ECLEAN_QA_DIR=$work
 # Test the default client against the nine hosted migrations, even if local
 # development flags enable the pending count RPC or optional Storage writes.
 export VITE_ENABLE_EVENT_AVAILABILITY=false VITE_ENABLE_PRIVATE_EVIDENCE=false
+export VITE_ENABLE_HOST_FEEDBACK=false VITE_ENABLE_LOCATION_EVIDENCE=false
+if [[ ${ECLEAN_QA_CANDIDATES:-0} == 1 ]]; then
+  export VITE_ENABLE_EVENT_AVAILABILITY=true VITE_ENABLE_HOST_FEEDBACK=true
+  export VITE_ENABLE_LOCATION_EVIDENCE=true VITE_ENABLE_PRIVATE_EVIDENCE=true
+fi
 export VITE_SUPABASE_URL=https://eclean.invalid VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_local_qa
 npm run build -- --outDir "$work/dist" --bypass-lock
 export ECLEAN_QA_PASSWORD=$(openssl rand -hex 28) ECLEAN_QA_ADMIN_PASSWORD=$(openssl rand -hex 28)
