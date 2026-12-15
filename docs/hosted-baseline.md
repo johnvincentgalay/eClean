@@ -1,5 +1,9 @@
 # Hosted development baseline
 
+## Production check on 15 December 2026
+
+The [Milestone 16 release inventory](milestone-16.md) records the read-only recheck. The live commit and nine migrations below still match. The active Worker version is unchanged. No hosted data, SQL, flags or Auth settings were changed.
+
 ## Production check on 14 December 2026
 
 [PR #18](https://github.com/johnvincentgalay/eClean/pull/18) merged as `383aa10` and [PR #19](https://github.com/johnvincentgalay/eClean/pull/19) merged as [746121f](https://github.com/johnvincentgalay/eClean/commit/746121f4304794017eb86c9c1196a84f978f97f5). GitHub reported successful [validation, database and browser jobs](https://github.com/johnvincentgalay/eClean/actions/runs/49258759017) and a successful [Workers build](https://github.com/johnvincentgalay/eClean/runs/151547997044).

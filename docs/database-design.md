@@ -25,6 +25,12 @@ Migration 09 adds single-column event foreign keys alongside composite event/org
 - `record_event_attendance` and `finalize_event_with_options` enforce manager access, event timing, active registrations and finalization rules. [Completion](completion.md) explains record and Storage access.
 - Only approved events appear publicly. Current and former registrants can still see their own event history during a schedule review. The public directory explicitly filters for approval even when the viewer has broader access.
 
+## Proposed changes after 10
+
+Candidate 11 adds a separate RLS-protected correction record. Only the explicit correction action copies a new reason. Only a rejected group’s owner or a rejected event’s current manager can read it. Existing and internal history stays private. The next decision clears stale feedback. It also prevents an administrator from reviewing their own group or site and provides an own-suggestion lookup without exposing anyone else’s ID.
+
+Candidate 12 enables owner-bound site evidence and prevents cancellation from stranding event drafts. See [media rules](private-media.md) and [release gates](milestone-16.md). None of these proposals is in the recorded migration directory.
+
 ## Candidate 10 and remaining limits
 
 The [proposed SQL](../supabase/candidates/20261213181500_eclean_10_review_availability.sql) fixes visibility during authorized organization inserts, enforces rejection reasons on legacy update paths, prevents former organizers from reviewing events they created and rejects non-finite schedules and wholly blank new event fields. It adds `event_availability` for at most 1,000 requested IDs, returning only event IDs and remaining places for eligible events. The final registration transaction remains authoritative. The frontend works with migration 09 with the availability flag off.

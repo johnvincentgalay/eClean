@@ -15,3 +15,9 @@ The revised November 2026 paper *Addressing Trash Pollution in Iligan City Throu
 | Community suggestions | Location suggestions and administrator review | Approximate public sites, optional consented HTTPS links and human review flags. No automatic hazard detection, event creation or cleanup commitment. |
 
 eClean does not issue government permits, handle emergencies, replace local waste services, process payments or rank volunteers. Use the [fictional demonstration](demo.md) to separate software behavior from research claims.
+
+## Milestone 16 traceability
+
+The coordination requirements on pp. 11–12 are exercised by the two end-to-end scenarios in [isolated Playwright tests](../browser/isolated.spec.mjs). Each follows one event from application to registration by a nonmember, announcement, attendance, recorded outcome, and participation certificate. Correction copies keep moderation decisions intact. The proposed SQL limits disclosure to an explicit host-facing reason. The private site evidence proposal separates an administrator’s review copy from a public external link. Neither target capability is active on schema 09.
+
+The outcome form distinguishes measured and estimated quantities and leaves unavailable data unknown. Waste amounts and handover destinations are reported by hosts. No validation of environmental impact or participant satisfaction was performed. See [Milestone 16](milestone-16.md) for evidence and limitations.

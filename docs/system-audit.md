@@ -1,5 +1,7 @@
 # eClean system audit • 13 December 2026
 
+For the current release assessment, see [Milestone 16](milestone-16.md). The entries below describe an earlier baseline.
+
 ## Milestone 0 baseline
 
 The upstream main ref resolved to [3bfdea4](https://github.com/johnvincentgalay/eClean/commit/3bfdea4017f17a0c732e8408b9c5419b745e0581). The only open PR was [draft #13](https://github.com/johnvincentgalay/eClean/pull/13), with no open issue returned. It diverges before individual hosting. Reuse its two-slot evidence design while retaining existing links and the current completion RPC. Do not merge that branch or replay its SQL.

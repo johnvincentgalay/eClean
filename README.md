@@ -19,7 +19,7 @@ npm run build
 npm audit --audit-level=high
 ```
 
-See the [Milestone 15 report and screenshots](docs/ui-verification.md) for interface checks and [earlier verification](docs/verification.md) for the database rehearsal. The [release guide](docs/release.md) separates isolated tests from hosted acceptance.
+Start with [Milestone 16 readiness, test evidence and release gates](docs/milestone-16.md). See the [Milestone 15 report and screenshots](docs/ui-verification.md) for interface checks and [earlier verification](docs/verification.md) for the database rehearsal. The [release guide](docs/release.md) separates isolated tests from hosted acceptance.
 
 ## Try the workflow
 
@@ -32,7 +32,7 @@ The [demo guide](docs/demo.md) covers both types of host. All event times use As
 
 ## Release status
 
-On 14 December 2026 the [hosted prototype](https://eclean.johnvincent-galay.workers.dev) served [746121f](https://github.com/johnvincentgalay/eClean/commit/746121f4304794017eb86c9c1196a84f978f97f5) with nine recorded migrations. This is the starting point for Milestone 15. See [deployment evidence](docs/hosted-baseline.md). The SQL in `supabase/candidates` remains separate from hosted history. Never rerun recorded migrations or put privileged keys in browser settings.
+On 14 December 2026 the [hosted prototype](https://eclean.johnvincent-galay.workers.dev) served [746121f](https://github.com/johnvincentgalay/eClean/commit/746121f4304794017eb86c9c1196a84f978f97f5) with nine recorded migrations. The 15 December check confirmed that revision is still live. Milestone 16 builds on open PR #20 and keeps all optional extensions disabled by default. See [deployment evidence](docs/hosted-baseline.md). The SQL in `supabase/candidates` remains separate from hosted history. Never rerun recorded migrations or put privileged keys in browser settings.
 
 - [System audit](docs/system-audit.md) · [Hosted baseline](docs/hosted-baseline.md) · [Database design](docs/database-design.md)
 - [Navigation](docs/ui-organization.md) · [Participation](docs/participation.md) · [Moderation](docs/dashboards.md) · [Completion and evidence](docs/completion.md)
