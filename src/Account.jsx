@@ -8,6 +8,7 @@ import LocationSuggestions from './LocationSuggestions.jsx'
 import AdminDashboard, { Metrics } from './Dashboards.jsx'
 import Icon from './Icon.jsx'
 import { ForgotPassword } from './PasswordRecovery.jsx'
+import Updates from './Updates.jsx'
 import WorkspaceNav, { useWorkspaceNavigation } from './WorkspaceNav.jsx'
 
 export default function Account({ user, ready, expired, signingOut, signOut, signOutError, hash, onProfileSaved }) {
@@ -150,6 +151,7 @@ function Workspace({ user, hash, onProfileSaved, signOut, signingOut }) {
           </div>
         </div>
         <Metrics scope="volunteer" revision={revision} />
+        <Updates userId={user.id}/>
       </section>}
       <section id="profile-workspace" hidden={active !== 'profile-workspace'} aria-label="Account and profile">
         <Profile user={user} profile={profile} onSave={saveProfile} />

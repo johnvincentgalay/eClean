@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
+import { activityMessages } from './queries.js'
 import { registrationRows } from './host-records.js'
 import { csvCell } from './records.js'
 import Icon from './Icon.jsx'
@@ -66,12 +67,10 @@ export default function ParticipantManager({ event, onCount, revision }) {
       try {
         const [rows, announcements] = await Promise.all([
           registrationRows(supabase, event.id, { signal }),
-          supabase.from('announcements').select('id,message,created_at').eq('event_id', event.id)
-            .order('created_at', { ascending: false }).abortSignal(signal)
+          activityMessages(supabase,'announcements','id,event_id,message,created_at',[event.id],signal)
         ])
         if (signal.aborted) return
-        if (announcements.error) throw announcements.error
-        setData({ rows, announcements: announcements.data })
+        setData({ rows, announcements })
         onCount(rows.filter(row => row.status === 'registered').length)
       } catch {
         if (!signal.aborted) {
