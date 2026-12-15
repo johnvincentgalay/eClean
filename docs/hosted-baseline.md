@@ -1,8 +1,12 @@
 # Hosted development baseline
 
-## Production check on 15 December 2026
+## Production check after PR #20 merge — 15 December 2026
 
-The [Milestone 16 release inventory](milestone-16.md) records the read-only recheck. The live commit and nine migrations below still match. The active Worker version is unchanged. No hosted data, SQL, flags or Auth settings were changed.
+PR #20 merged to `main` as [b6259d679a3cf436ce0eeca9071a413a08a2946b](https://github.com/johnvincentgalay/eClean/commit/b6259d679a3cf436ce0eeca9071a413a08a2946b). Cloudflare Workers Build `c6cacd23-c9ff-464e-85ad-eec4f681e1bd` completed successfully for that exact `main` commit. Deployment `c8452f73-cb99-47a8-8c2e-580f2e7e1eeb` assigns 100% of production traffic to Worker version `f1e4dc3d-66bc-4880-a430-74bf85046909` (version 14). The build trigger watches `main`; merging PR #21 will automatically build and deploy another production version.
+
+The latest recorded Supabase read-only inspection before the PR #20 merge found the nine migration records below. PR #20 did not change database files, and PR #21 remains unmerged; no hosted SQL or migration write has been made in this release. Treat 01–09 as the last recorded hosted migration baseline, not as a new post-merge migration readback. The current Auth redirect allowlist and real confirmation/recovery email delivery remain unverified. No hosted Auth or feature-flag setting was changed.
+
+The deployed Worker version metadata retains the existing content security policy, frame denial, no-sniff, referrer and noindex headers. The build used the dedicated Supabase URL and a public publishable key; optional feature flags were not configured.
 
 ## Production check on 14 December 2026
 
@@ -32,6 +36,6 @@ The [Cloudflare Worker](https://eclean.johnvincent-galay.workers.dev) responded 
 
 ## Remaining checks
 
-Hosted QA passwords and a recoverable backup were unavailable for verification. The Auth advisor flagged disabled leaked-password protection. Review password safeguards and use a strong administrator password before testing. Confirm email delivery, authenticated workflows and Storage transfers on the target deployment separately.
+Hosted QA passwords and a recoverable backup were unavailable for verification. The latest recorded Auth advisor flagged disabled leaked-password protection; confirm whether the project's plan supports it and enable it before a wider pilot if available. Verify the exact production redirect allowlist, signup confirmation, resend and password-recovery delivery with approved fictional accounts. Check the hosted Auth password policy and use a strong administrator password. Authenticated workflows and real Storage transfers still require hosted acceptance.
 
 Do not replay migrations 01–09, apply the historical `supabase/schema` drafts or merge draft PR #13 to install private storage. [Candidate 10](../supabase/candidates) is outside hosted migration history. Follow the [release procedure](release.md) before applying any change. The audit made no hosted data or schema changes.
