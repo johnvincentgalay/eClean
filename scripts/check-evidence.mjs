@@ -93,3 +93,34 @@ if (removal.error) denied(removal)
 else assert.equal(removal.data.length, 0)
 await checkBytes(participant)
 console.log('Verified required consent, mixed evidence, participant reads and final lock.')
+
+// Optional Candidate 12 check on the same disposable loopback stack.
+// Use a separate administrator session for the pending suggestion only.
+if (process.env.ECLEAN_MEDIA_REVIEWER_TOKEN) {
+  const reviewer = client('REVIEWER')
+  const suggestion = ok(await member.from('location_suggestions').insert({
+    location: 'Demo community garden', category: 'Cleanup drive', description: 'Fictional site for a private evidence test.'
+  }).select('id').single())
+  const site = suggestion.id + '/site'
+  const [author, moderator, other, guest] = [member, reviewer, owner, client(null)]
+    .map(api => api.storage.from('eclean-location-evidence'))
+  denied(await other.upload(site, file, options))
+  denied(await author.upload(site + '.jpg', file, options))
+  denied(await author.upload(site, new Blob(['not a photo'], {type:'text/plain'}), {contentType:'text/plain'}))
+  ok(await author.upload(site, file, options))
+  denied(await author.update(site, file, options))
+  for (const role of [guest, other]) denied(await role.download(site))
+  const removed = await other.remove([site])
+  if (removed.error) denied(removed)
+  else assert.equal(removed.data.length, 0)
+  const picture = ok(await moderator.download(site))
+  assert.deepEqual(Buffer.from(await picture.arrayBuffer()), source)
+  ok(await reviewer.rpc('review_submission', {
+    p_id: suggestion.id, p_decision:'approved', p_type:'suggestion', p_note:'Public site reviewed'
+  }))
+  for (const role of [guest, other, moderator]) denied(await role.download(site))
+  ok(await author.download(site))
+  assert.equal(ok(await author.remove([site])).length, 1)
+  denied(await author.upload(site, file, options))
+  console.log('Verified private location transfer, review-only access, removal and denial after publication.')
+}

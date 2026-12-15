@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { withFeedback } from './feedback.js'
 import Icon from './Icon.jsx'
 import { supabase } from './supabase.js'
 import { validateMember, workspaceMessage } from './account-helpers.js'
@@ -16,7 +17,8 @@ export async function loadOrganizations(userId, includeRosters, signal) {
   ])
   if (owned.error || rows.error) throw owned.error || rows.error
   const joined = rows.data.filter(m => m.user_id === userId).map(m => m.organizations).filter(Boolean)
-  return { organizations: [...owned.data, ...joined], memberships: rows.data }
+  const groups = includeRosters ? await withFeedback(owned.data, 'organization', signal) : owned.data
+  return { organizations: [...groups, ...joined], memberships: rows.data }
 }
 
 const reviewLabels = { pending: 'Pending review', approved: 'Approved', rejected: 'Rejected' }
@@ -126,7 +128,7 @@ export function Organizations({ user, organizations, memberships, refresh, refre
         <p className="organization-description">{org.description}</p>
         {!approved ? <p className="notice">{org.review_status === 'pending'
           ? 'Once an administrator approves your group, you can add members and host events for the organization.'
-          : 'This application was declined. Review the group details before applying again.'}</p> : <>
+          : <><strong>What needs to change</strong><br/>{org.correction || 'No host note is available. Ask the reviewer for details before applying again.'}</>}</p> : <>
           <div className="work-actions">
             <a className="secondary-btn" href="#event-workspace"><Icon name="calendar" size={18} />Manage events</a>
           </div>

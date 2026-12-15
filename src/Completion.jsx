@@ -179,13 +179,27 @@ function HostRecords({ event }) {
         <h4>Completed event report</h4>
         {reportFeedback && feedback}
         <p className="field-help">Completed <time dateTime={data.report.completed_at}>{displayManila(data.report.completed_at)}</time> · Philippine time</p>
+        <p className="field-help">Host-reported results. Missing amounts are unknown.</p>
         <p className="event-instructions">{data.report.summary}</p>
         <PhotoLinks report={data.report}/>
       </section> : editable && <form className="work-form host-divider" onSubmit={finalize}>
         <h4>Finalize event</h4>
         <label>Outcome report
-          <span className="field-help">Describe the work and results in 10–2,000 characters. Omit private participant details.</span>
+          <span className="field-help">Describe what happened. Keep the report and waste details within 2,000 characters. Omit personal details.</span>
           <textarea name="summary" minLength={10} maxLength={2000} required readOnly={busy}/>
+        </label>
+        <div className="form-two">
+          <label>Waste amount source
+            <select name="waste_basis" disabled={disabled}>
+              <option value="">Not recorded</option><option>Measured</option><option>Estimated</option>
+            </select>
+          </label>
+          <label>Waste amount and unit (optional)
+            <input name="waste_amount" placeholder="e.g. 3 bags" maxLength={100} disabled={disabled}/>
+          </label>
+        </div>
+        <label>Waste handover (optional)
+          <input name="handover" placeholder="Where the material went and who received it" maxLength={300} disabled={disabled}/>
         </label>
         <Documentation eventId={event.id} drafts={data.drafts} busy={disabled} setBusy={setBusy} refresh={refresh}/>
         <label className="check-line"><input type="checkbox" name="certificates" disabled={busy}/>
@@ -194,7 +208,7 @@ function HostRecords({ event }) {
           ? 'Save attendance for ' + missing + ' more ' + (missing === 1 ? 'volunteer' : 'volunteers') + ' before completing this event.'
           : 'Completing the event locks attendance, the report and any photos.'}</p>
         {reportFeedback && feedback}
-        <button className="primary-btn" disabled={disabled || missing > 0}>Complete event</button>
+        <button className="primary-btn" disabled={disabled || missing > 0 || data.drafts === null}>Complete event</button>
       </form>}
     </>}
   </>
@@ -247,7 +261,8 @@ export function VolunteerRecord({ registration, revision }) {
     <div className="attendance-summary"><Icon name="person" size={18}/><Attendance record={data.attendance}/></div>
     {data.report && <details>
       <summary>Event outcomes</summary>
-      <p className="event-instructions">{data.report.summary}</p>
+      <p className="field-help">Host-reported results. Missing amounts are unknown.</p>
+        <p className="event-instructions">{data.report.summary}</p>
       <PhotoLinks report={data.report}/>
     </details>}
     {data.certificates && data.attendance?.status === 'present' && completed &&

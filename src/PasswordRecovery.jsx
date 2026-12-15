@@ -18,7 +18,8 @@ export function ForgotPassword() {
     try {
       const result = await supabase.auth.resetPasswordForEmail(email, { redirectTo })
       // Account-specific errors must look the same as successful delivery.
-      if (result.error && (result.error.status === 429 || !result.error.status || result.error.status >= 500)) {
+      if (result.error && result.error.code !== 'over_email_send_rate_limit' &&
+          (result.error.status === 429 || !result.error.status || result.error.status >= 500)) {
         throw result.error
       }
       setSent(true)

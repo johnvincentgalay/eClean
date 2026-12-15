@@ -45,3 +45,16 @@ test('finalization keeps mixed private and external evidence compatible without 
   form.set('summary', '       small      ')
   assert.throws(() => completionArgs(eventId, form), /outcome/)
 })
+
+test('outcomes preserve measurement context and distinguish missing quantities from zero', () => {
+  const form = new FormData()
+  form.set('summary','Sorted recyclables.')
+  form.set('handover','Collection desk')
+  assert.match(completionArgs(eventId,form).p_summary,/Waste collected · Not recorded/)
+  form.set('waste_amount','3 bags')
+  assert.throws(() => completionArgs(eventId,form), /Measured/)
+  form.set('waste_basis','Estimated')
+  assert.match(completionArgs(eventId,form).p_summary,/Estimated · 3 bags\nHandover · Collection desk/)
+  form.set('summary','a'.repeat(2000))
+  assert.throws(() => completionArgs(eventId,form), /Shorten/)
+})

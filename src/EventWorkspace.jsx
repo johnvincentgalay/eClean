@@ -7,6 +7,7 @@ import EventForm from './EventForm.jsx'
 import ParticipantManager from './ParticipantManager.jsx'
 import { CompletionManager } from './Completion.jsx'
 import { Metrics } from './Dashboards.jsx'
+import { withFeedback } from './feedback.js'
 import Icon from './Icon.jsx'
 
 // Migration 09 adds a second FK to events. Use the event-only FK for both host types.
@@ -49,7 +50,8 @@ export default function EventWorkspace({ organizations, memberships, user, creat
           rows.push(...result.data)
           if (!result.data.length || rows.length >= result.count || result.count == null) break
         } while (true)
-        setEvents(rows)
+        const reviewed = await withFeedback(rows, 'event', signal)
+        if (!signal.aborted) setEvents(reviewed)
       } catch {
         if (!signal.aborted) {
           setFailed(true)
@@ -148,8 +150,10 @@ function HostEvent({ event, host, userId, revision }) {
       if (result.error) throw result.error
       setMessage(success)
       window.dispatchEvent(new Event('eclean-events-changed'))
-    } catch {
-      setError('Could not update this event. Refresh events to check its status and your access.')
+    } catch (err) {
+      setError(err.code === '23514' && changes.lifecycle_status === 'canceled'
+        ? 'Remove private photo drafts under Attendance and event completion before canceling.'
+        : 'Could not update this event. Refresh events to check its status and your access.')
     } finally {
       setBusy(false)
     }
@@ -222,6 +226,8 @@ function HostEvent({ event, host, userId, revision }) {
     {scheduled && !approved && status === 'Upcoming' &&
       <p className="field-help">This event is hidden from the public directory.</p>}
     {scheduled && event.review_status === 'rejected' && <>
+      <p className="notice warning-note"><strong>What needs to change</strong><br/>
+        {event.correction || 'No host note is available. Ask the reviewer for details before resubmitting.'}</p>
       <p>Revise a copy to submit new details for review. The original decision stays on record. Existing registrations stay with this event.</p>
       <div className="work-actions"><button className="secondary-btn" disabled={busy} onClick={revise}>Revise as a new event</button></div>
     </>}

@@ -53,8 +53,21 @@ export async function preparePhoto(file) {
 }
 
 export function completionArgs(eventId, form, drafts = []) {
-  const summary = String(form.get('summary') || '').trim()
+  let summary = String(form.get('summary') || '').trim()
   if (summary.length < 10 || summary.length > 2000) throw new Error('Describe the outcome in 10 to 2,000 characters.')
+  // Keep the existing RPC and legacy free text. Never coerce an unknown amount to zero.
+  const quantity = String(form.get('waste_amount') || '').trim()
+  const basis = form.get('waste_basis')
+  const handover = String(form.get('handover') || '').trim()
+  if (quantity && !['Measured', 'Estimated'].includes(basis)) {
+    throw new Error('Choose Measured or Estimated for the waste amount.')
+  }
+  if (basis && !quantity) throw new Error('Enter the waste amount and unit, or choose Not recorded.')
+  if (quantity || handover) {
+    summary += '\n\nWaste collected · ' + (quantity ? basis + ' · ' + quantity : 'Not recorded')
+    summary += '\nHandover · ' + (handover || 'Not recorded')
+  }
+  if (summary.length > 2000) throw new Error('Shorten the outcome and waste details to fit the 2,000 character report.')
   const urls = {}
   for (const slot of photoSlots) {
     if (form.get(slot + '_file')?.size) throw new Error('Upload or clear your selected photo before completing the event.')

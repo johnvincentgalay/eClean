@@ -14,7 +14,7 @@ export async function listDrafts(eventId) {
 }
 
 // Each view uses the current session. Never generate a shareable public or signed URL.
-function PrivatePhoto({ path, slot }) {
+export function PrivatePhoto({ path, slot, bucket = evidenceBucket }) {
   const [open, setOpen] = useState(false)
   const [url, setUrl] = useState('')
   const [error, setError] = useState(false)
@@ -23,7 +23,7 @@ function PrivatePhoto({ path, slot }) {
     let active = true, objectUrl
     async function load() {
       try {
-        const result = await supabase.storage.from(evidenceBucket).download(path)
+        const result = await supabase.storage.from(bucket).download(path)
         if (result.error) throw result.error
         const blob = await validatePhoto(result.data)
         if (active) {
@@ -39,7 +39,7 @@ function PrivatePhoto({ path, slot }) {
       active = false
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [path, open])
+  }, [bucket, path, open])
   return <div className="photo-view">
     <button type="button" className="secondary-btn" aria-expanded={open}
       onClick={() => { setOpen(!open); setUrl(''); setError(false) }}>
@@ -47,7 +47,7 @@ function PrivatePhoto({ path, slot }) {
     </button>
     {open && (error
       ? <p role="alert">Photo unavailable. Close and reopen it to retry.</p>
-      : url ? <img src={url} alt={labels[slot] + ' the activity'} onError={() => setError(true)}/>
+      : url ? <img src={url} alt={slot === 'site' ? 'Suggested public site' : labels[slot] + ' the activity'} onError={() => setError(true)}/>
       : <p role="status">Loading photo…</p>)}
   </div>
 }
@@ -74,8 +74,10 @@ function DraftSlot({ slot, eventId, uploaded, consent, busy, change }) {
   async function upload() {
     const file = input.current?.files?.[0]
     if (!file || !consent || link.trim()) return
-    await change(async () => {
+    await change(async progress => {
+      progress('Preparing ' + slot + ' photo…')
       const blob = await preparePhoto(file)
+      progress('Uploading ' + slot + ' photo…')
       const result = await supabase.storage.from(evidenceBucket).upload(photoPath(eventId, slot), blob, {
         upsert: false, contentType: blob.type, cacheControl: '0'
       })
@@ -132,11 +134,11 @@ export function Documentation({ eventId, drafts, busy, setBusy, refresh }) {
     setMessage('Updating photo…')
     setError('')
     try {
-      await operation()
+      await operation(setMessage)
       setMessage(success)
     } catch (e) {
       setMessage('')
-      setError(e.message)
+      setError(e.message + ' Check the saved draft before you try again.')
     } finally {
       refresh()
       setBusy(false)
@@ -152,7 +154,7 @@ export function Documentation({ eventId, drafts, busy, setBusy, refresh }) {
         onChange={e => setConsent(e.target.checked)}/>I have permission to share these photos with registered volunteers after completion.</label>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
-      {drafts === null ? <p role="alert">Unable to check private photos. Refresh records to retry. You can still complete an event with no photos.</p>
+      {drafts === null ? <p role="alert">Unable to check private photos. Refresh records to verify the draft photos before completing this event.</p>
         : photoSlots.map(slot => <DraftSlot key={slot + drafts.includes(slot)} slot={slot} eventId={eventId}
           uploaded={drafts.includes(slot)} consent={consent} busy={busy} change={change}/>)}
     </div>
