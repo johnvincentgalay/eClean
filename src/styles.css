@@ -102,14 +102,19 @@ button:is(.primary-btn,.secondary-btn,.danger-btn,.text-btn):disabled, a[aria-di
 .footer-layout a { display: inline-flex; align-items: center; min-height: 44px }
 
 /* Public browsing */
-.hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; background: var(--soft); display: flex; align-items: center; min-height: clamp(340px, 31vw, 405px); border: 1px solid #c0dfd2 }
-.hero-copy { padding-block: clamp(24px, 3.4vw, 44px); padding-left: clamp(24px, 4vw, 56px); width: 54% }
+.hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; background: var(--soft); display: flex; align-items: center; min-height: clamp(380px, 41vw, 470px); border: 1px solid #c0dfd2 }
+.hero-copy { padding-block: clamp(24px, 3.4vw, 44px); padding-left: clamp(24px, 4vw, 56px); width: 58% }
 .hero h1 { margin-block: 14px 16px; font-size: clamp(2rem, 4.05vw, 3.4rem); line-height: 1.1; letter-spacing: -.057em }
 .hero h1 span { color: var(--green) }
 .intro { color: #31574e; font-size: clamp(1rem, 1.4vw, 1.115rem); max-width: min(46ch, 82%); line-height: 1.65 }
 .hero-actions { margin-top: 24px }
 .hero-actions a { min-height: 48px; padding-inline: 20px; font-size: .97rem }
-.hero-art { position: absolute; width: 49%; bottom: 0; right: 0; z-index: -1; pointer-events: none }
+/* The mint hero surface shows through behind the copy. Keep the waterfall at full opacity. */
+.hero-art {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  width: 100%; height: 100%; object-fit: cover; object-position: center 82%;
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 12%), rgb(0 0 0 / 30%) 38%, black 68%);
+}
 .directory { margin-block: 8px 16px }
 .hero + .directory { margin-top: 32px }
 .directory .section-heading { margin-bottom: 20px }
@@ -335,7 +340,6 @@ code { font-size: .85rem; overflow-wrap: anywhere }
   .shell { width: calc(100% - 48px) }
   .nav { gap: 24px }
   .site-header nav { gap: 4px }
-  .hero-art { width: 50% }
   .hero-actions { gap: 8px }
   .hero-actions a { padding-inline: 12px; font-size: .9rem }
   .workspace-layout { grid-template-columns: 220px minmax(0,1fr); gap: 20px }
@@ -354,22 +358,25 @@ code { font-size: .85rem; overflow-wrap: anywhere }
   .section-switch svg:last-child { margin-left: auto }
   .section-switch[aria-expanded="true"] svg:last-child { transform: rotate(180deg) }
   #section-links.expanded { display: grid; margin-top: var(--space-1) }
-  .hero-copy { width: 56% }
   .hero h1 { font-size: clamp(2rem,4.8vw,2.5rem) }
-  .hero-art { width: 45% }
   .type-options + .filter-summary { width: 100% }
   .type-options { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
 }
 @container app (max-width: 45rem) {
   .shell { width: calc(100% - 32px) }
   main { padding-block: 20px 36px }
-  .hero { display: block; border-radius: 14px }
-  .hero-copy { width: 100%; padding: 24px 20px 0 }
-  .hero h1 { font-size: clamp(1.75rem, 7.8vw, 2.6rem); margin-block: 12px }
+  .hero { display: block; min-height: 0; border-radius: var(--radius) }
+  .hero-copy { width: 100%; padding: var(--space-6) var(--space-5) 40% }
+  .hero:has(.hero-art[hidden]) .hero-copy { padding-bottom: var(--space-6) }
+  .hero h1 { font-size: clamp(1.5rem, 7.8vw, 2.6rem); margin-block: 12px }
   .intro { max-width: 100%; font-size: 1rem }
   .hero-actions { margin-top: 16px }
   .hero-actions a { padding-inline: 10px; flex: 1 1 8.625rem; gap: 4px; font-size: .86rem; min-height: 44px }
-  .hero-art { position: relative; display: block; width: min(82%, 345px); margin: 4px 0 0 auto }
+  /* Reserve the lower landscape below the buttons, regardless of text wrapping. */
+  .hero-art {
+    top: auto; height: auto;
+    mask-image: linear-gradient(transparent 28%, black 39%);
+  }
   .hero + .directory { margin-top: 24px }
   .section-heading { gap: 8px }
   .directory-tools { padding: var(--space-3) }

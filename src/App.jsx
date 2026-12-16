@@ -47,7 +47,8 @@ function Welcome() {
         <a className="secondary-btn" href="#event-create"><Icon name="plus" size={18}/>Host an activity</a>
       </div>
     </div>
-    <img className="hero-art" alt="" src="/community.svg" width="700" height="480" fetchPriority="high" />
+    <img className="hero-art" alt="" src="/images/eclean-hero-landscape.webp" width="1672" height="941"
+      fetchPriority="high" onError={event => { event.currentTarget.hidden = true }} />
   </section>
 }
 

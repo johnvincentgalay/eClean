@@ -26,7 +26,20 @@ test('directory combines search and category and can recover from no results', a
   expect(errors).toEqual([])
 })
 
-for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
+for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+  test('decorative landscape loads at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    const artwork = page.locator('.hero-art')
+    await expect(artwork).toHaveAttribute('alt', '')
+    await expect(artwork).toHaveAttribute('src', '/images/eclean-hero-landscape.webp')
+    expect(await artwork.evaluate(async img => {
+      await img.decode()
+      return [img.naturalWidth, img.naturalHeight]
+    })).toEqual([1672, 941])
+    await expect(artwork).toBeVisible()
+  })
+
   test('public navigation, details and forms fit at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     for (const [hash, heading] of [['', 'Cleaner communities'], ['events', 'Explore activities'],
@@ -34,10 +47,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
       await page.goto('/#' + hash)
       await expect(page.locator('h1')).toContainText(heading)
       await page.evaluate(() => document.fonts.ready)
-      if (!hash) {
-        await expect(cards(page)).toHaveCount(3)
-        expect(await page.locator('.hero-art').evaluate(async img => { await img.decode(); return img.naturalWidth })).toBeGreaterThan(0)
-      }
+      if (!hash) await expect(cards(page)).toHaveCount(3)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       expect(overflow, hash).toBeLessThanOrEqual(1)
       await checkControls(page, hash + ' ' + width)
@@ -134,4 +144,22 @@ test('Empty search recovery returns all examples and keeps keyboard focus useful
   await page.getByRole('button',{name:'Show upcoming activities'}).click()
   await expect(cards(page)).toHaveCount(3)
   await expect(page.getByLabel('Search activities')).toBeFocused()
+})
+
+test('Home actions reach the directory and the protected host workflow by keyboard', async ({ page }) => {
+  await page.goto('/')
+  const hero = page.getByRole('region', { name: 'Welcome to eClean' })
+  const explore = hero.getByRole('link', { name: 'Explore activities' })
+  const host = hero.getByRole('link', { name: 'Host an activity' })
+  await explore.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#events$/)
+  await expect(cards(page)).toHaveCount(3)
+  await page.goBack()
+  await explore.focus()
+  await page.keyboard.press('Tab')
+  await expect(host).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#event-create$/)
+  await expect(page.getByRole('heading', { name: 'Community workspace' })).toBeVisible()
 })
