@@ -69,6 +69,12 @@ secret=$(openssl rand -hex 36)
   export GOTRUE_DB_DRIVER=postgres GOTRUE_DB_DATABASE_URL=postgres://supabase_auth_admin:$auth_password@127.0.0.1:$PGPORT/$PGDATABASE?sslmode=disable
   export GOTRUE_JWT_SECRET=$secret GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated
   export GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_MAILER_AUTOCONFIRM=true GOTRUE_DISABLE_SIGNUP=false
+  if [[ ${ECLEAN_QA_CONFIRMATION:-0} == 1 ]]; then
+    export GOTRUE_MAILER_AUTOCONFIRM=false GOTRUE_MAILER_URLPATHS_CONFIRMATION=/verify
+    export GOTRUE_SMTP_MAX_FREQUENCY=1s
+  fi
+  export GOTRUE_SMTP_HOST=127.0.0.1 GOTRUE_SMTP_PORT=55489 GOTRUE_SMTP_ADMIN_EMAIL=local@example.com
+  export GOTRUE_MAILER_URLPATHS_RECOVERY=/verify GOTRUE_URI_ALLOW_LIST=http://127.0.0.1:4174/?reset=1
   exec ./auth
 ) >"$work/auth.log" 2>&1 &
 auth_pid=$!
@@ -79,6 +85,11 @@ sed -n '/^create schema storage/,$p' tests/db/bootstrap.sql | psql -Xq -v ON_ERR
 for migration in supabase/migrations/*.sql; do
   psql -Xq -v ON_ERROR_STOP=1 -1 -f "$migration"
 done
+if [[ ${ECLEAN_QA_CANDIDATES:-0} == 1 ]]; then
+  for candidate in supabase/candidates/*.sql; do
+    psql -Xq -v ON_ERROR_STOP=1 -1 -f "$candidate"
+  done
+fi
 (
   export PGRST_DB_URI=postgres://authenticator:$rest_password@127.0.0.1:$PGPORT/$PGDATABASE?sslmode=disable
   export PGRST_SERVER_HOST=127.0.0.1 PGRST_SERVER_PORT=55488 PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$secret
@@ -91,8 +102,18 @@ export ECLEAN_QA_DIR=$work
 # Test the default client against the nine hosted migrations, even if local
 # development flags enable the pending count RPC or optional Storage writes.
 export VITE_ENABLE_EVENT_AVAILABILITY=false VITE_ENABLE_PRIVATE_EVIDENCE=false
+export VITE_ENABLE_HOST_FEEDBACK=false VITE_ENABLE_LOCATION_EVIDENCE=false
+if [[ ${ECLEAN_QA_CANDIDATES:-0} == 1 ]]; then
+  export VITE_ENABLE_EVENT_AVAILABILITY=true VITE_ENABLE_HOST_FEEDBACK=true
+  export VITE_ENABLE_LOCATION_EVIDENCE=true VITE_ENABLE_PRIVATE_EVIDENCE=true
+fi
 export VITE_SUPABASE_URL=https://eclean.invalid VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_local_qa
 npm run build -- --outDir "$work/dist" --bypass-lock
 export ECLEAN_QA_PASSWORD=$(openssl rand -hex 28) ECLEAN_QA_ADMIN_PASSWORD=$(openssl rand -hex 28)
-node browser/seed.mjs
+if [[ ${ECLEAN_QA_CONFIRMATION:-0} == 1 ]]; then
+  # No auto-confirmed personas in this run. Only the loopback inbox is used.
+  set -- -g 'M16 G confirmation'
+else
+  node browser/seed.mjs
+fi
 npx --no-install playwright test --config browser/playwright.config.mjs "$@"

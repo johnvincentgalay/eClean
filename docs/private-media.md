@@ -1,4 +1,14 @@
-# Private event photos
+# Private evidence
+
+## Location evidence in Milestone 16
+
+Candidate 12 adds a separate private bucket for a single **site** object under an existing suggestion ID. It does not change the public location description or external link. The author can attach a photo while review is pending. An administrator can inspect it during review. Publication does not publish the file. Only the author retains normal read and removal rights after review. No client has an update policy. Delete through the Storage API to withdraw permission. Do not alter object metadata directly.
+
+After verifying 10–12 locally, enable both host feedback and location evidence only in an isolated test build. Submit a fictional location, open the pending list and attach a consented photo. Test a failed request, check whether a file was saved, retry if needed, then verify independent review, author removal and unrelated access denial. If a moderator acted first, the upload must fail and the original text submission remains intact. Keep the public HTTPS option separate. The client rejects common token-bearing links and strips image metadata when encoding uploads. A private bucket cannot verify what is depicted.
+
+For the real transfer script below, add `ECLEAN_MEDIA_REVIEWER_TOKEN` for a separate local reviewer with no role in the fixture event. This enables the additional location checks. Run against fictional local services only. For real events a host must clear draft photos before canceling after Candidate 12. A failed draft listing blocks completion until the host refreshes it. Reconcile old orphan objects with the owner and an approved retention process. No automated purge is performed.
+
+## Private event photos
 
 The review branch adapts the fixed before and after slots from [draft PR #13](https://github.com/johnvincentgalay/eClean/pull/13). Migrations 08 and 09 already define the bucket, policies and completion logic. No additional migration is needed for photos.
 
@@ -10,7 +20,7 @@ The review branch adapts the fixed before and after slots from [draft PR #13](ht
 - The browser checks type, signature and size, decodes the image and exports a JPEG up to 2,048 pixels on its longest side. This removes the original filename and metadata. It cannot remove faces or text in the image. The private bucket restricts uploads to JPEG, PNG or WebP up to 5 MiB. The browser checks and consent prompt are additional safeguards. They cannot certify the contents of a file or verify actual permission.
 - Authorized hosts can review and explicitly remove drafts. Replacing a draft requires removing it first. Complete attendance and submit the outcome with permission to share the selected media. The existing `finalize_event_with_options` RPC binds the private objects, rejects conflicting links or missing consent, and locks the event. A report with no photos needs no photo consent.
 - Hosts and registered volunteers can open finalized photos with their own authenticated session. Viewing opens a temporary browser object URL. Closing the preview releases it. The app does not generate public or signed download links. HTTPS entries continue to open externally.
-- If a transfer fails, refresh records and check the draft before retrying. A failed draft listing can still allow completion with no media. The database will reject completion if an undisclosed draft requires consent. Before disabling the draft controls, finish or remove pending drafts with the authorized hosts.
+- If a transfer fails, refresh records and check the draft before retrying. If the draft list fails, refresh it before completion. The database independently requires consent for saved drafts. Before disabling the draft controls, finish or remove pending drafts with the authorized hosts.
 
 ## Local verification and reproduction
 

@@ -1,6 +1,6 @@
 # Run a fictional demonstration
 
-Use a configured test environment with four separate browser profiles. The unconfigured directory is read-only. Use a fictional host and group owner, a separate administrator, a delegated organizer and a volunteer who never joins the group. Confirm their current access first. Never display credentials, account IDs or private rosters to an audience.
+Use a configured test environment with separate browser profiles. Use an additional volunteer to test a full event. The unconfigured directory is read-only. Use a fictional host and group owner, a separate administrator, a delegated organizer and a volunteer who never joins the group. Confirm their current access first. Never display credentials, account IDs or private rosters to an audience.
 
 Prefix every test event and group with **DEMO**. State in the description that no gathering will take place. Use invented public meeting points, a future Philippine schedule and fictional plans. Keep the demonstration separate from real activities.
 
@@ -25,5 +25,12 @@ Prefix every test event and group with **DEMO**. State in the description that n
 - Use a separate approved event that already ended with a registered fictional volunteer. Save attendance, write an outcome and choose whether to issue certificates. Finalize once. Check **My activities → Completed** as the volunteer. Do not alter hosted timestamps to simulate completion.
 - Submit a fictional public landmark for review. Confirm a pending suggestion is absent from **Approved locations**. Reject with a reason and check history. Approval of a separate suggestion should create no event.
 - Cancel any remaining temporary scheduled events through **Manage events**. Remove temporary memberships through **Organizations** when appropriate. Keep existing records intact. Completed records remain locked.
+
+## 4. Milestone 16 checks
+
+- Request a reset for a fictional account. Verify the email, enter mismatched passwords, correct them, sign in with the new one and try the link again. Do this on the isolated stack until the owner verifies the hosted redirect.
+- In the candidate environment, reject a second submission with a concrete correction. Check the owner’s **What needs to change** note. Choose **Revise as a new event**, correct the plan, reconfirm permission and submit. Approve the copy. Confirm the original remains rejected.
+- Open **Overview → Recent updates**. Mark the notices read, reload and follow a notice to its workspace. These marks are local to this tab. Refresh for changes from other accounts.
+- In the report, identify an estimate explicitly, enter its unit and handover destination, then check the same report and the certificate as the participant. Missing quantities are unknown. See [optional evidence](private-media.md) for a separate isolated demonstration. Never show private photos in a public demo.
 
 Record the tested commit, environment, result and any failures. Hosted acceptance also requires actual Auth confirmation and the [release checks](release.md).

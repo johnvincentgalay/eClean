@@ -1,6 +1,6 @@
 # Testing and release guide
 
-Start from the current upstream `main`. Compare the proposed branch with open pull requests and review [the audit](system-audit.md). Keep hosted Auth, database and storage access out of CI. See [UI verification](ui-verification.md) for Milestone 15 and [the earlier report](verification.md) for the database rehearsal.
+Review [the Milestone 16 branch dependency, release checklist and rollback](milestone-16.md) before changing production. Start from the current upstream `main`. Compare the proposed branch with open pull requests and review [the audit](system-audit.md). Keep hosted Auth, database and storage access out of CI. See [UI verification](ui-verification.md) for Milestone 15 and [the earlier report](verification.md) for the database rehearsal.
 
 ## Check a clean checkout
 
@@ -20,6 +20,8 @@ Run the authenticated suite on Linux x86-64 as an ordinary user with PostgreSQL 
 
 ```sh
 PATH="$(pg_config --bindir):$PATH" bash browser/isolated.sh
+PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CONFIRMATION=1 bash browser/isolated.sh
+PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CANDIDATES=1 bash browser/isolated.sh -g 'M16 C|M16 F|M16 H'
 ```
 
 The script starts a disposable PostgreSQL cluster, Supabase Auth and PostgREST. It verifies downloaded archives, creates fictional users with temporary credentials and routes the browser's test requests to loopback. It cannot verify hosted redirects, email delivery or Storage transfers. Inspect screenshots in `browser-results/`. For an optional automated accessibility scan of each captured connected screen, set `ECLEAN_AXE` to the absolute path of a trusted local axe-core browser bundle (`axe.min.js`) when running the isolated script. No axe bundle ships with the app. Check the [private media procedure](private-media.md) separately.

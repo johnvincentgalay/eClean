@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
+import { collectRows } from './queries.js'
 import { events } from './events.js'
 
 // Stay compatible with deployments through migration 09. Remaining places are
@@ -8,13 +9,12 @@ const countsEnabled = import.meta.env.VITE_ENABLE_EVENT_AVAILABILITY === 'true'
 const columns = 'id,title,category,location,description,starts_at,ends_at,capacity,lifecycle_status,supplies,participant_instructions,safety_plan,waste_handover_plan,organizations(name)'
 
 async function loadDirectory(signal) {
-  const result = await supabase.from('events').select(columns).eq('review_status', 'approved')
-    .order('starts_at').order('id').abortSignal(signal)
-  if (result.error) throw result.error
-  const rows = result.data
+  const rows = await collectRows(() => supabase.from('events').select(columns, { count:'exact' })
+    .eq('review_status', 'approved').order('starts_at').order('id'), signal)
   const places = new Map()
-  if (countsEnabled && rows.length) {
-    const { data } = await supabase.rpc('event_availability', { p_events: rows.map(e => e.id) }).abortSignal(signal)
+  for (let i = 0; countsEnabled && i < rows.length; i += 500) {
+    const ids = rows.slice(i, i + 500).map(e => e.id)
+    const { data } = await supabase.rpc('event_availability', { p_events: ids }).abortSignal(signal)
     data?.forEach(row => places.set(row.event_id, row.spots_left))
   }
   return rows.map(row => ({

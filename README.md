@@ -19,7 +19,7 @@ npm run build
 npm audit --audit-level=high
 ```
 
-See the [Milestone 15 report and screenshots](docs/ui-verification.md) for interface checks and [earlier verification](docs/verification.md) for the database rehearsal. The [release guide](docs/release.md) separates isolated tests from hosted acceptance.
+Start with [Milestone 16 readiness, test evidence and release gates](docs/milestone-16.md). See the [Milestone 15 report and screenshots](docs/ui-verification.md) for interface checks and [earlier verification](docs/verification.md) for the database rehearsal. The [release guide](docs/release.md) separates isolated tests from hosted acceptance.
 
 ## Try the workflow
 
@@ -32,7 +32,7 @@ The [demo guide](docs/demo.md) covers both types of host. All event times use As
 
 ## Release status
 
-On 14 December 2026 the [hosted prototype](https://eclean.johnvincent-galay.workers.dev) served [746121f](https://github.com/johnvincentgalay/eClean/commit/746121f4304794017eb86c9c1196a84f978f97f5) with nine recorded migrations. This is the starting point for Milestone 15. See [deployment evidence](docs/hosted-baseline.md). The SQL in `supabase/candidates` remains separate from hosted history. Never rerun recorded migrations or put privileged keys in browser settings.
+PR #20 merged to `main` on 15 December 2026 as [b6259d6](https://github.com/johnvincentgalay/eClean/commit/b6259d679a3cf436ce0eeca9071a413a08a2946b). Cloudflare successfully built and deployed that commit; Worker version `f1e4dc3d-66bc-4880-a430-74bf85046909` currently receives 100% of production traffic. PR #21 contains the next frontend and readiness changes, but merging it will automatically deploy to production. Keep it unmerged until the production Supabase Auth redirect and real confirmation/recovery email tests pass. The latest recorded hosted migration baseline is 01–09; candidate migrations 10–12 remain separate and have not been applied. Optional feature flags remain off by default. See [deployment evidence](docs/hosted-baseline.md). Never replay recorded migrations or put privileged keys in browser settings.
 
 - [System audit](docs/system-audit.md) · [Hosted baseline](docs/hosted-baseline.md) · [Database design](docs/database-design.md)
 - [Navigation](docs/ui-organization.md) · [Participation](docs/participation.md) · [Moderation](docs/dashboards.md) · [Completion and evidence](docs/completion.md)

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import LocationPhoto from './LocationPhoto.jsx'
+import { markOwnSuggestions, shareCorrections, locationUploads } from './feedback.js'
 import Icon from './Icon.jsx'
 import SuggestionDetails from './SuggestionDetails.jsx'
 import { MetricSummary, useMetrics } from './Metrics.jsx'
@@ -11,7 +13,7 @@ import { eventConflict, reviewNote, suggestionFlags } from './moderation.js'
 export { Metrics } from './Metrics.jsx'
 
 const queues = {
-  organization: { label: 'Organizations', icon: 'users', metric: 'pending_organizations', table: 'organizations', columns: 'id,name,description,created_at' },
+  organization: { label: 'Organizations', icon: 'users', metric: 'pending_organizations', table: 'organizations', columns: 'id,name,description,created_by,created_at' },
   event: {
     label: 'Events', icon: 'calendar', metric: 'pending_events', table: 'events',
     columns: 'id,title,description,creator_id,organization_id,organizations(name),category,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan,created_at'
@@ -80,7 +82,9 @@ function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
   const [noteError, setNoteError] = useState('')
   const label = item.name || item.title || item.location
   const saving = busy === item.id
-  const conflict = tab === 'event' && eventConflict(item, userId, managed)
+  const conflict = tab === 'event' ? eventConflict(item, userId, managed)
+    : tab === 'organization' ? item.created_by === userId : item.own
+  const shared = shareCorrections && tab !== 'suggestion'
   const started = tab === 'event' && Date.parse(item.starts_at) <= Date.now()
 
   async function review(e) {
@@ -104,10 +108,14 @@ function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
       return
     }
     const action = decision === 'approved' ? 'Approve' : 'Reject'
-    if (!window.confirm(action + ' “' + label + '”? This decision will be saved to review history.')) return
+    const correction = shared && decision === 'rejected'
+    const notice = correction ? ' The host will see the rejection reason.' : ''
+    if (!window.confirm(action + ' “' + label + '”? This decision will be saved to review history.' + notice)) return
     setBusy(item.id)
     try {
-      const result = await supabase.rpc('review_submission', { p_type: tab, p_id: item.id, p_decision: decision, p_note: note })
+      const result = correction
+        ? await supabase.rpc('request_correction', { p_type: tab, p_id: item.id, p_reason: note })
+        : await supabase.rpc('review_submission', { p_type: tab, p_id: item.id, p_decision: decision, p_note: note })
       if (result.error) throw result.error
       onSuccess(label + ' was ' + decision + '.')
     } catch {
@@ -126,10 +134,11 @@ function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
       </div>
     </div>
     <p className="field-help">Submitted {displayManila(item.created_at)}</p>
-    {conflict && <p className="notice">You created or manage this event. Another administrator must review it.</p>}
+    {conflict && <p className="notice">You created or manage this submission. Another administrator must review it.</p>}
     {started && !conflict && <p className="notice">The scheduled start has passed. This event cannot be approved.</p>}
     {tab === 'suggestion'
-      ? <SuggestionDetails description={item.description}/>
+      ? <><SuggestionDetails description={item.description}/>
+          {locationUploads && <LocationPhoto item={item} reviewer/>}</>
       : <p className="event-instructions">{item.description}</p>}
     {tab === 'event' && <EventReview event={item}/>}
     {!conflict &&
@@ -146,7 +155,7 @@ function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
             aria-invalid={!!noteError} onChange={() => setNoteError('')}
             aria-describedby={'note-help-' + item.id + (noteError ? ' note-error-' + item.id : '')}/>
         </label>
-        <p className="field-help" id={'note-help-' + item.id}>Explain what needs to change without sharing personal details. Limit of 1,000 characters{tab === 'suggestion' && ' including the flag'}.</p>
+        <p className="field-help" id={'note-help-' + item.id}>{shared && 'A rejection shares this note with the host. Approval notes stay private. '}Explain what needs to change without sharing personal details. Limit of 1,000 characters{tab === 'suggestion' && ' including the flag'}.</p>
         {noteError && <p id={'note-error-' + item.id} className="work-message" role="alert">{noteError}</p>}
         {error && <p className="work-message" role="alert">{error}</p>}
         {saving && <p className="work-message" role="status">Saving decision…</p>}
@@ -189,9 +198,10 @@ export default function AdminDashboard({ user, organizations, memberships, onRev
       const result = await query.order('created_at', { ascending: tab !== 'history' }).order('id')
         .range(page * pageSize, (page + 1) * pageSize).abortSignal(controller.signal)
       if (result.error) throw result.error
+      const items = tab === 'suggestion' ? await markOwnSuggestions(result.data, controller.signal) : result.data
       if (controller.signal.aborted) return
-      if (!result.data.length && page > 0) setPage(page - 1)
-      else setRows(result.data)
+      if (!items.length && page > 0) setPage(page - 1)
+      else setRows(items)
     }
     load().catch(() => {
       if (!controller.signal.aborted) setError(tab === 'history'

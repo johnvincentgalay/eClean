@@ -3,6 +3,7 @@ import { supabase } from './supabase.js'
 import { displayManila } from './event-time.js'
 import { VolunteerRecord } from './Completion.jsx'
 import { activityGroup, canWithdraw, showRecord } from './volunteer.js'
+import { collectRows, activityMessages } from './queries.js'
 import Icon from './Icon.jsx'
 
 const filters = ['All registrations', 'Upcoming', 'Unconfirmed', 'In progress', 'Ended', 'Completed', 'Withdrawn', 'Canceled']
@@ -13,22 +14,16 @@ const changes = { completed: 'Activity completed', canceled: 'Activity canceled'
 const columns = 'id,event_id,status,volunteer_name,events!event_registrations_event_id_fkey(title,location,starts_at,ends_at,review_status,lifecycle_status)'
 
 async function loadActivities(userId, signal) {
-  const result = await supabase.from('event_registrations').select(columns)
-    .eq('user_id', userId).order('updated_at', { ascending: false }).abortSignal(signal)
-  if (result.error) throw result.error
-  const registrations = result.data
-  const ids = registrations.filter(row => row.status === 'registered').map(row => row.event_id)
-  if (!ids.length) return { registrations, announcements: [], updates: [] }
-
-  const [announcements, updates] = await Promise.all([
-    supabase.from('announcements').select('id,event_id,message,created_at')
-      .in('event_id', ids).order('created_at', { ascending: false }).abortSignal(signal),
-    supabase.from('event_updates').select('id,event_id,update_type,starts_at,ends_at,created_at')
-      .in('event_id', ids).order('created_at', { ascending: false }).abortSignal(signal)
+  const registrations = await collectRows(() => supabase.from('event_registrations').select(columns, {count:'exact'})
+    .eq('user_id', userId).order('updated_at', {ascending:false}).order('id'), signal)
+  const ids = registrations.filter(row => row.status === 'registered' && row.events).map(row => row.event_id)
+  const [announcements, updates] = await Promise.allSettled([
+    activityMessages(supabase, 'announcements', 'id,event_id,message,created_at', ids, signal),
+    activityMessages(supabase, 'event_updates', 'id,event_id,update_type,starts_at,ends_at,created_at', ids, signal)
   ])
   return {
-    registrations, announcements: announcements.data || [], updates: updates.data || [],
-    updatesFailed: !!(announcements.error || updates.error)
+    registrations, announcements: announcements.value || [], updates: updates.value || [],
+    updatesFailed: announcements.status === 'rejected' || updates.status === 'rejected'
   }
 }
 

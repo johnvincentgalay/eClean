@@ -306,6 +306,7 @@ details.work-card > summary { width: 100% }
 .review-facts dt { font-size: .84rem; color: var(--muted); font-weight: 750 }
 .review-facts dd { margin-top: 4px }
 .auth-card { margin: 24px auto; padding: clamp(20px, 3vw, 36px); max-width: 484px; gap: 20px }
+.password-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; color: var(--deep); text-decoration: underline; text-underline-offset: 3px; font-weight: 700 }
 .auth-card h1 { font-size: 2rem }
 .auth-card .work-form button { width: 100% }
 code { font-size: .85rem; overflow-wrap: anywhere }
@@ -534,3 +535,10 @@ code { font-size: .85rem; overflow-wrap: anywhere }
   .certificate-print button { display:none !important }
   .certificate-print .certificate-body { padding:36px; break-inside:avoid; min-height:60vh }
 }
+
+.updates { margin-top: var(--space-4) }
+.updates ul { padding: 0; margin: 0; list-style: none }
+.updates li { border-top: 1px solid var(--line) }
+.updates li a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding-block: 12px; min-height: 48px; overflow-wrap: anywhere }
+.updates li a span { text-decoration: underline; text-underline-offset: 3px }
+.updates li strong { font-size: .875rem; color: var(--deep) }

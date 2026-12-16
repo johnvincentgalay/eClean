@@ -4,6 +4,8 @@ import { categories } from './events.js'
 import { displayManila } from './event-time.js'
 import { suggestionDescription } from './suggestion-evidence.js'
 import SuggestionDetails from './SuggestionDetails.jsx'
+import { locationUploads, markOwnSuggestions } from './feedback.js'
+import LocationPhoto from './LocationPhoto.jsx'
 import Icon from './Icon.jsx'
 
 function SuggestionForm({ onSubmitted }) {
@@ -56,6 +58,7 @@ function SuggestionForm({ onSubmitted }) {
       <label>Activity type<select name="category">{categories.map(c => <option key={c} value={c}>{c === categories[3] ? 'Other activity' : c}</option>)}</select></label>
     </div>
     <label>Why this location?<textarea name="description" minLength={10} maxLength={900} required placeholder="Describe what you noticed from a safe distance."/></label>
+    {locationUploads && <p className="notice">For private review, submit the suggestion first, then attach a photo under your pending location. The external link below is public.</p>}
     <label>Location photo link (optional)
       <input name="photo" type="url" value={photo} onChange={e => setPhoto(e.target.value)} maxLength={500} placeholder="https://…" aria-describedby="photo-guidance"/>
     </label>
@@ -78,7 +81,7 @@ export default function LocationSuggestions({ user, admin }) {
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState(0)
   const pageSize = 10
-  const privateView = !admin && personal
+  const privateView = (!admin || locationUploads) && personal
 
   useEffect(() => {
     const controller = new AbortController()
@@ -92,7 +95,8 @@ export default function LocationSuggestions({ user, admin }) {
       const result = await query.order('created_at', { ascending: false }).order('id')
         .range(page * pageSize, (page + 1) * pageSize).abortSignal(controller.signal)
       if (result.error) throw result.error
-      if (!controller.signal.aborted) setRows(result.data)
+      const items = locationUploads ? await markOwnSuggestions(result.data, controller.signal) : result.data
+      if (!controller.signal.aborted) setRows(items)
     }
     load().catch(() => { if (!controller.signal.aborted) setError('Could not load locations. Refresh to try again.') })
     return () => controller.abort()
@@ -108,13 +112,13 @@ export default function LocationSuggestions({ user, admin }) {
       <h2>Location suggestions</h2>
       <p>Help organizers find public sites in Iligan City. Approved suggestions are ideas for future activities. They do not create events or guarantee cleanup.</p>
     </div>
-    <SuggestionForm onSubmitted={() => { selectList(!admin); setRevision(n => n + 1) }}/>
+    <SuggestionForm onSubmitted={() => { selectList(!admin || locationUploads); setRevision(n => n + 1) }}/>
     <h3 className="work-heading">Suggested locations</h3>
     <div className="workspace-nav" role="group" aria-label="Location lists">
       <button aria-pressed={!privateView} className={privateView ? 'secondary-btn' : 'primary-btn'} onClick={() => selectList(false)}>Approved locations</button>
-      {admin
+      {admin && !locationUploads
         ? <a className="secondary-btn" href="#admin-workspace">Review submissions</a>
-        : <button aria-pressed={privateView} className={privateView ? 'primary-btn' : 'secondary-btn'} onClick={() => selectList(true)}>My pending and rejected suggestions</button>}
+        : <button aria-pressed={privateView} className={privateView ? 'primary-btn' : 'secondary-btn'} onClick={() => selectList(true)}>{admin ? 'Pending and rejected suggestions' : 'My pending and rejected suggestions'}</button>}
       <button className="secondary-btn" onClick={() => setRevision(n => n + 1)} disabled={!rows && !error}><Icon name="refresh" size={18}/>Refresh</button>
     </div>
     {error && <p className="work-message" role="alert">{error}</p>}
@@ -124,6 +128,7 @@ export default function LocationSuggestions({ user, admin }) {
       <div className="section-heading"><h3>{s.location}</h3><span className={'status-tag review-' + s.review_status}>{s.review_status}</span></div>
       <p>{s.category} · Submitted {displayManila(s.created_at)}</p>
       <SuggestionDetails description={s.description}/>
+      {locationUploads && s.own && <LocationPhoto item={s}/>}
     </article>)}
     {(page > 0 || rows?.length > pageSize) && <div className="work-actions">
       <button className="secondary-btn" disabled={!page} onClick={() => setPage(n => n - 1)}>Previous</button>

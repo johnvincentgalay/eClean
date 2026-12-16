@@ -16,10 +16,15 @@ async function localGateway(route) {
   delete headers.apikey
   if (headers.authorization === 'Bearer sb_publishable_local_qa') delete headers.authorization
   const path = pathname.replace(/^\/(auth|rest)\/v1\//, '/')
-  const response = await route.fetch({
-    url: 'http://127.0.0.1:' + port + path + search, headers, maxRedirects: 0
-  })
-  await route.fulfill({response})
+  try {
+    const response = await route.fetch({
+      url: 'http://127.0.0.1:' + port + path + search, headers, maxRedirects: 0
+    })
+    await route.fulfill({response})
+  } catch {
+    // Playwright's raw transport diagnostics can contain Authorization headers.
+    throw new Error('Local gateway request failed for ' + pathname)
+  }
 }
 
 const entry = (page, title) => page.getByRole('article').filter({has: page.getByRole('heading', {name:title, exact:true})})
@@ -135,7 +140,7 @@ test('isolated authentication and profiles', async () => {
   await signIn(organizer, 'organizer')
 })
 
-async function create(page, title, org, planting = false) {
+async function create(page, title, org, planting = false, schedule = {}) {
   await section(page, 'event-create')
   const form = page.locator('.event-create-form')
   if (org) {
@@ -158,7 +163,7 @@ async function create(page, title, org, planting = false) {
     await expect(form.getByText(/seedling care/)).toBeVisible()
     await expect(form.getByText(/confirmed a responsible collection service/)).toHaveCount(0)
   }
-  for (const [field,value] of Object.entries(values)) await form.locator('[name=' + field + ']').fill(value)
+  for (const [field,value] of Object.entries({ ...values, ...schedule })) await form.locator('[name=' + field + ']').fill(value)
   if (title === individual) {
     await form.locator('[name=permission]').check()
     await page.reload()
@@ -246,6 +251,15 @@ test('A · individual event stays private until approval, then accepts a volunte
   await section(volunteer,'participation')
   await expect(entry(volunteer,individual)).toContainText('Bring a water bottle.')
   await layouts(volunteer,'registrations')
+  await section(volunteer,'workspace-overview')
+  const feed = volunteer.getByRole('region',{name:'Recent updates'})
+  await expect(feed).toContainText('New · Organizer announcement')
+  await button(feed,'Mark all as read').click()
+  await volunteer.reload()
+  await expect(feed).toContainText('Organizer announcement')
+  await expect(feed).not.toContainText('New ·')
+  await feed.getByRole('link',{name:/Organizer announcement/}).click()
+  await expect(entry(volunteer,individual)).toContainText('Bring a water bottle.')
 })
 
 test('B · approved organization delegates hosting and accepts a nonmember', async () => {
@@ -561,3 +575,313 @@ test('Unavailable tab storage warns before leaving and preserves the draft on ca
   await expect(page.getByText('Draft saved in this tab.')).toBeVisible()
   await button(page, 'Discard draft').click()
 })
+
+test('G · private recovery email, one-time reset, persistence and session expiry', async ({browser, baseURL}) => {
+  const { recoveryMail } = await import('./recovery-mail.mjs')
+  const mail = await recoveryMail()
+  const page = await browser.newPage({baseURL})
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin === 'https://eclean.invalid') return localGateway(route)
+    return url.origin === baseURL ? route.continue() : route.abort()
+  })
+  try {
+    await section(page, 'account')
+    await page.getByRole('link', {name:'Forgot password?'}).click()
+    await layouts(page, 'forgot-password')
+    const send = async email => {
+      await page.getByLabel('Email').fill(email)
+      await button(page, 'Send reset link').click()
+      await expect(page.getByText(/If an account matches/)).toBeVisible()
+    }
+    await send('missing@example.com')
+    await section(page, 'account')
+    await section(page, 'forgot-password')
+    await send('recovery@example.com')
+    const verify = await mail.open()
+    const callback = await verify()
+    if (!callback.includes('type=recovery') || !callback.includes('reset=1')) throw Error('Unexpected recovery URL format')
+    await page.evaluate(url => location.replace(url), callback)
+    await expect(button(page,'Save new password')).toBeVisible()
+    expect(await page.evaluate(() => !location.hash && !localStorage.length)).toBeTruthy()
+    await layouts(page,'reset-password')
+    const password = crypto.randomUUID()
+    const fill = (field, value) => page.locator('input[name=' + field + ']').evaluate((input,v) => { input.value = v }, value)
+    await fill('password', password)
+    await fill('confirmation', crypto.randomUUID())
+    await button(page,'Save new password').click()
+    await expect(page.getByRole('alert')).toContainText('do not match')
+    await fill('confirmation', password)
+    await button(page,'Save new password').click()
+    await expect(page.getByRole('heading', {name:'Password changed'})).toBeVisible()
+    await page.getByRole('link',{name:'Back to sign in'}).click()
+    await page.getByLabel('Email').fill('recovery@example.com')
+    await fill('password', password)
+    await button(page,'Sign in').click()
+    const nav = page.getByRole('navigation', {name:'Workspace navigation'})
+    await expect(nav).toBeVisible()
+    await page.reload()
+    await expect(nav).toBeVisible()
+    // An invalid / reused link must not fall back to an existing session.
+    await page.evaluate(url => location.replace(url), await verify())
+    await expect(page.getByRole('alert')).toContainText('expired')
+    await expect(button(page,'Save new password')).toHaveCount(0)
+    await page.getByRole('link',{name:'Back to sign in'}).click()
+    await expect(nav).toBeVisible()
+    const logout = page.waitForResponse(r => new URL(r.url()).pathname === '/auth/v1/logout')
+    await button(page, 'Sign out').click()
+    await logout
+    await expect(button(page,'Sign in')).toBeVisible()
+    await section(page, 'admin-workspace')
+    await expect(nav).toHaveCount(0)
+    await signIn(page, 'second')
+    await section(page, 'profile-workspace')
+    await expect(page.getByLabel('Display name')).toBeVisible()
+    // Simulate an expired access token and an already revoked refresh token.
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find(k => k.endsWith('-auth-token'))
+      const session = JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({...session, expires_at: 1, refresh_token: crypto.randomUUID()}))
+    })
+    await page.reload()
+    await expect(button(page,'Sign in')).toBeVisible()
+    await expect(page.getByLabel('Display name')).toHaveCount(0)
+    await signIn(page, 'second')
+  } finally {
+    await page.unrouteAll({behavior:'wait'})
+    mail.close()
+    await page.close()
+  }
+})
+
+// Independent accounts keep these scenarios runnable by title on 09 and on
+// the candidates. Never persist user state to a shared browser storage file.
+async function persona(browser, baseURL, role, name) {
+  const page = await browser.newPage({baseURL, timezoneId:'America/Los_Angeles'})
+  page.on('dialog', dialog => dialog.accept())
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin === 'https://eclean.invalid') return localGateway(route)
+    return url.origin === baseURL || url.protocol === 'blob:' ? route.continue() : route.abort()
+  })
+  await signIn(page, role)
+  if (name) await profile(page, name)
+  return page
+}
+
+test('M16 C · reject, correct a copy, reapprove and preserve the original', async ({browser,baseURL}) => {
+  const host = await persona(browser, baseURL, 'editor', 'Demo editor')
+  const admin = await persona(browser, baseURL, 'admin')
+  const initial = 'Demo river cleanup plan'
+  const revised = 'Demo revised river cleanup'
+  const note = 'Name a safe public handover point.'
+  await create(host, initial)
+  await section(admin,'admin-workspace')
+  await admin.getByRole('button',{name:/^Events/}).click()
+  const original = entry(admin,initial)
+  await original.locator('[name=note]').fill(note)
+  await button(original,'Reject').click()
+  await expect(original).toHaveCount(0)
+  await host.reload()
+  const rejected = entry(host,initial)
+  await expect(rejected).toContainText('Rejected')
+  await expect(rejected).toContainText(process.env.ECLEAN_QA_CANDIDATES === '1' ? note : 'No host note is available')
+  await layouts(host,'correction')
+  await button(rejected,'Revise as a new event').click()
+  const form = host.locator('.event-create-form')
+  await expect(form.locator('[name=title]')).toHaveValue(initial)
+  await expect(form.locator('[name=permission]')).not.toBeChecked()
+  await form.locator('[name=title]').fill(revised)
+  await form.locator('[name=waste_handover_plan]').fill('Handover at the marked recovery center desk.')
+  for (const box of await form.getByRole('checkbox').all()) await box.check()
+  await button(form,'Submit event for review').click()
+  await expect(entry(host,revised)).toContainText('Pending review')
+  await review(admin,'Events',revised)
+  await host.reload()
+  await expect(entry(host,revised)).toContainText('Approved')
+  await expect(entry(host,initial)).toContainText('Rejected')
+  await section(host,'events')
+  await expect(entry(host,revised)).toBeVisible()
+  await expect(entry(host,initial)).toHaveCount(0)
+  await Promise.all([host.close(), admin.close()])
+})
+
+test('M16 A+B · two real schedules from submission to certificate, with a nonmember', async ({browser,baseURL}) => {
+  test.setTimeout(300000)
+  const admin = await persona(browser,baseURL,'admin')
+  const owner = await persona(browser,baseURL,'owner','Demo owner')
+  const delegate = await persona(browser,baseURL,'delegate','Demo delegate')
+  const host = await persona(browser,baseURL,'individual','Demo individual')
+  const volunteer = await persona(browser,baseURL,'second','Demo volunteer')
+  const group = 'Demo river association'
+  const id = await delegate.locator('#profile-workspace code').innerText()
+  await section(owner,'organizations-workspace')
+  await owner.getByLabel('Organization name').fill(group)
+  await owner.getByLabel('Description').fill('Fictional group for a short practice activity.')
+  await button(owner,'Submit for review').click()
+  await expect(entry(owner,group)).toContainText('Pending review')
+  await review(admin,'Organizations',group)
+  await owner.reload()
+  const org = entry(owner,group)
+  await org.locator('input[name=member]').fill(id)
+  await org.locator('select[name=role]').selectOption('organizer')
+  await org.locator('input[name=consent]').check()
+  await button(org,'Add member').click()
+  await expect(org).toContainText(id)
+
+  // Use wall time, including in CI. No clock overrides, privileged fixture
+  // updates, skipped triggers, or substitutions of a different completed event.
+  const start = Math.ceil((Date.now()+65000)/60000)*60000
+  const end = start + 60000
+  const manila = t => new Date(t + 8*3600000).toISOString().slice(0,16)
+  const events = [[host,'Demo short individual cleanup',null],[delegate,'Demo short group cleanup',group]]
+  for (const [manager,title,organization] of events) {
+    await create(manager,title,organization,false,{start:manila(start),end:manila(end)})
+    await review(admin,'Events',title)
+    await join(volunteer,title)
+    const item = await participants(manager,title)
+    await item.locator('[name=message]').fill('Meet at the marked gate for ' + title)
+    await button(item,'Publish announcement').click()
+    await expect(item).toContainText('Announcement published.')
+    await section(volunteer,'participation')
+    await expect(entry(volunteer,title)).toContainText('Meet at the marked gate for ' + title)
+  }
+  expect(Date.now()).toBeLessThan(start)
+  await new Promise(resolve => setTimeout(resolve,end - Date.now() + 1000))
+  for (const [manager,title] of events) {
+    await manager.reload()
+    const item = entry(manager,title)
+    await item.locator('summary').filter({hasText:/Attendance and event completion/}).click()
+    await item.locator('[name=minutes]').fill('1')
+    await button(item,'Save attendance').click()
+    await expect(button(item,'Complete event')).toBeEnabled()
+    await item.locator('[name=summary]').fill('One bag collected and handed to the recycling desk.')
+    await item.locator('[name=waste_basis]').selectOption('Estimated')
+    await item.locator('[name=waste_amount]').fill('1 bag')
+    await item.locator('[name=handover]').fill('Recycling desk')
+    await item.locator('[name=certificates]').check()
+    await button(item,'Complete event').click()
+    await expect(item.getByRole('heading',{name:'Completed event report'})).toBeVisible()
+    await volunteer.reload()
+    const record = entry(volunteer,title)
+    await expect(record).toContainText('Certificate of Participation')
+    await expect(record).toContainText('0h 1m')
+    await record.locator('summary').filter({hasText:/Event outcomes/}).click()
+    await expect(record).toContainText('One bag collected')
+    await expect(record).toContainText('Estimated · 1 bag')
+    await expect(record).toContainText('Handover · Recycling desk')
+  }
+  await section(owner,'event-workspace')
+  await expect(entry(owner,events[1][1])).toContainText('Completed')
+  await Promise.all([admin, owner, delegate, host, volunteer].map(p => p.close()))
+})
+
+test('M16 F · PostgREST protects participants, attendance, capacity, roles and lifecycle', async () => {
+  const { permissions } = await import('./permissions.mjs')
+  await permissions()
+})
+
+// Only transport failures are simulated here. Real Storage denials and transfer
+// bytes are checked separately by scripts/check-evidence.mjs on a local stack.
+if (process.env.ECLEAN_QA_CANDIDATES === '1') {
+  test('M16 H · private site consent, invalid file, failed transfer, retry and removal', async ({browser,baseURL}) => {
+    const page = await persona(browser,baseURL,'editor','Demo editor')
+    let attempts = 0
+    let exists = false
+    await page.route('https://eclean.invalid/storage/v1/**', async route => {
+      const req = route.request()
+      const path = new URL(req.url()).pathname
+      if (!path.includes('eclean-location-evidence')) return route.abort()
+      if (path.includes('/list/')) return route.fulfill({json:exists ? [{name:'site'}] : []})
+      if (req.method() === 'DELETE') {
+        exists = false
+        return route.fulfill({json:[{name:'site'}]})
+      }
+      if (req.method() === 'POST' && path.endsWith('/site')) {
+        attempts++
+        if (attempts === 1) return route.fulfill({status:403,json:{statusCode:403,error:'refused',message:'Test failure'}})
+        exists = true
+        return route.fulfill({json:{Key:'private/site'}})
+      }
+      return route.abort()
+    })
+    await section(page,'location-suggestions')
+    const title = 'Demo private review site'
+    await page.getByLabel('Public location').fill(title)
+    await page.getByLabel('Why this location?').fill('Demo cleanup site near the park entrance.')
+    await button(page,'Submit suggestion').click()
+    const item = entry(page,title)
+    const file = item.locator('input[type=file]')
+    const upload = button(item,'Upload site photo')
+    await file.setInputFiles({name:'wrong.png',mimeType:'image/png',buffer:Buffer.from('not an image')})
+    await upload.click()
+    await expect(item.getByRole('checkbox')).toBeFocused()
+    await item.getByRole('checkbox').check()
+    await upload.click()
+    await expect(item.getByRole('alert')).toContainText('does not match')
+    expect(attempts).toBe(0)
+    await file.setInputFiles({name:'site.png',mimeType:'image/png',
+      buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')})
+    await upload.click()
+    await expect(item.getByRole('alert')).toContainText('upload could not be confirmed')
+    await upload.click()
+    await expect(button(item,'View site photo')).toBeVisible()
+    expect(attempts).toBe(2)
+    await layouts(page,'private-site')
+    await button(item,'Remove site photo').click()
+    await expect(file).toBeVisible()
+    expect(exists).toBeFalsy()
+    await page.close()
+  })
+}
+
+if (process.env.ECLEAN_QA_CONFIRMATION === '1') {
+  test('M16 G confirmation · require a real local email link before workspace access', async () => {
+    const { recoveryMail } = await import('./recovery-mail.mjs')
+    const page = pages.guest
+    let mail = await recoveryMail()
+    const credentials = async () => {
+      await page.getByLabel('Email', {exact:true}).fill('confirm@example.com')
+      await page.locator('input[name=password]').evaluate((input,value) => { input.value = value }, process.env.ECLEAN_QA_PASSWORD)
+    }
+    try {
+      await section(page,'signup')
+      await credentials()
+      await button(page,'Create account').click()
+      await expect(page.getByRole('status')).toContainText('Check your inbox')
+      await mail.open()
+      mail.close()
+      await section(page,'account')
+      await credentials()
+      await button(page,'Sign in').click()
+      await expect(page.getByRole('alert')).toContainText('Confirm your email')
+      await expect(page.getByRole('navigation',{name:'Workspace navigation'})).toHaveCount(0)
+      mail = await recoveryMail()
+      // This isolated provider uses a one-second resend interval.
+      await new Promise(resolve => setTimeout(resolve,1100))
+      await button(page,'Resend confirmation email').click()
+      await expect(page.getByRole('status')).toContainText('Check your inbox')
+      const verify = await mail.open()
+      const callback = await verify()
+      if (!callback.includes('type=signup')) throw Error('Unexpected confirmation URL format')
+      // Open the email as a new document. Only changing the hash on the
+      // existing sign-in page would skip Supabase's startup callback.
+      await page.goto('about:blank')
+      await page.evaluate(url => location.replace(url), callback)
+      await expect(page.getByRole('link',{name:'My workspace'})).toBeVisible()
+      expect(await page.evaluate(() => !location.hash.includes('access_token'))).toBeTruthy()
+      await profile(page,'Confirmed volunteer')
+      await page.reload()
+      await expect(page.getByLabel('Display name')).toHaveValue('Confirmed volunteer')
+      await page.goto('about:blank')
+      await page.evaluate(url => location.replace(url), await verify())
+      await expect(page.getByRole('alert')).toContainText('expired')
+      await expect(page.getByText(/For account confirmation/)).toBeVisible()
+      await expect(button(page,'Save new password')).toHaveCount(0)
+      await page.getByRole('link',{name:'Back to sign in'}).click()
+      await expect(page.getByRole('navigation',{name:'Workspace navigation'})).toBeVisible()
+      // Let the authenticated overview finish its queries before closing the gateway.
+      await page.waitForLoadState('networkidle')
+    } finally { mail.close() }
+  })
+}

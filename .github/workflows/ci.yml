@@ -61,10 +61,22 @@ jobs:
 
       - name: Race two registrations for the last place
         run: bash tests/db/concurrency.sh
+      - name: Check fictional legacy rows before applying any candidates
+        run: psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/legacy-rehearsal.sql
       - name: Rehearse the moderation and availability candidate separately
         run: |
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f supabase/candidates/20261213181500_eclean_10_review_availability.sql
           psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/review-availability.sql
+
+      - name: Verify isolated feedback and location evidence, then rerun authorization
+        run: |
+          for migration in supabase/candidates/*_11_*.sql supabase/candidates/*_12_*.sql; do
+            psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f "$migration"
+          done
+          for suite in corrections location-evidence authorization events participation completion dashboards optional-records private-media individual-events registration-lifecycle review-availability; do
+            psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f "tests/db/$suite.sql"
+          done
+          bash tests/db/concurrency.sh
 
   browser-smoke:
     runs-on: ubuntu-24.04
@@ -89,6 +101,10 @@ jobs:
       - run: npx playwright test --config browser/playwright.config.mjs
       - name: Test signed-in roles against isolated Auth, PostgREST and PostgreSQL
         run: PATH="$(pg_config --bindir):$PATH" bash browser/isolated.sh
+      - name: Verify registration with email confirmation required
+        run: PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CONFIRMATION=1 bash browser/isolated.sh
+      - name: Verify opt-in correction delivery in a second, disposable cluster
+        run: PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CANDIDATES=1 bash browser/isolated.sh -g 'M16 C|M16 F|M16 H'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
