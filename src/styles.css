@@ -365,17 +365,21 @@ code { font-size: .85rem; overflow-wrap: anywhere }
 @container app (max-width: 45rem) {
   .shell { width: calc(100% - 32px) }
   main { padding-block: 20px 36px }
-  .hero { display: block; min-height: 0; border-radius: var(--radius) }
-  .hero-copy { width: 100%; padding: var(--space-6) var(--space-5) 40% }
-  .hero:has(.hero-art[hidden]) .hero-copy { padding-bottom: var(--space-6) }
+  .hero {
+    display: block; min-height: 0; border-radius: var(--radius);
+    container-type: inline-size;
+    --landscape-height: min(40cqi, 14rem);
+  }
+  /* Reserve the same space under the buttons even if the image fails to load. */
+  .hero-copy { width: 100%; padding: var(--space-6) var(--space-5) var(--landscape-height) }
   .hero h1 { font-size: clamp(1.5rem, 7.8vw, 2.6rem); margin-block: 12px }
   .intro { max-width: 100%; font-size: 1rem }
   .hero-actions { margin-top: 16px }
   .hero-actions a { padding-inline: 10px; flex: 1 1 8.625rem; gap: 4px; font-size: .86rem; min-height: 44px }
-  /* Reserve the lower landscape below the buttons, regardless of text wrapping. */
+  /* Keep the sun below the fade and the waterfall above the bottom crop. */
   .hero-art {
-    top: auto; height: auto;
-    mask-image: linear-gradient(transparent 28%, black 39%);
+    top: auto; height: var(--landscape-height); object-position: center 68%;
+    mask-image: linear-gradient(transparent, black 14%);
   }
   .hero + .directory { margin-top: 24px }
   .section-heading { gap: 8px }

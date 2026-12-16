@@ -163,3 +163,23 @@ test('Home actions reach the directory and the protected host workflow by keyboa
   await expect(page).toHaveURL(/#event-create$/)
   await expect(page.getByRole('heading', { name: 'Community workspace' })).toBeVisible()
 })
+
+test('a late mobile landscape failure keeps the controls and directory in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // Hold the response until the first layout, then simulate undecodable bytes.
+  const pending = Promise.withResolvers()
+  await page.route('**/images/eclean-hero-landscape.webp', route => pending.resolve(route))
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  const route = await pending.promise
+  await expect(cards(page)).toHaveCount(3)
+  await page.evaluate(() => document.fonts.ready)
+  const positions = () => page.locator('.hero h1, .hero-actions a, .directory')
+    .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))
+  const before = await positions()
+  expect(before).toHaveLength(4)
+  await route.fulfill({ contentType: 'image/webp', body: '' })
+  await expect(page.locator('.hero-art')).toBeHidden()
+  expect(await positions()).toEqual(before)
+  await page.locator('.hero').getByRole('link', { name: 'Explore activities' }).click()
+  await expect(page.getByLabel('Search activities')).toBeVisible()
+})
