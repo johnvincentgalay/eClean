@@ -134,7 +134,7 @@ function Workspace({ user, hash, onProfileSaved, signOut, signingOut }) {
     const { signal } = controller
     setFailed(false)
     Promise.all([
-      supabase.from('profiles').select('display_name').eq('id', user.id).abortSignal(signal).maybeSingle(),
+      supabase.from('profiles').select('display_name,contact_phone,contact_email,barangay,skills,availability,bio').eq('id', user.id).abortSignal(signal).maybeSingle(),
       supabase.from('platform_admins').select('user_id').eq('user_id', user.id).abortSignal(signal).maybeSingle()
     ]).then(([profile, admin]) => {
       if (signal.aborted) return
@@ -230,7 +230,8 @@ function Profile({ user, profile, onSave }) {
   async function save(e) {
     e.preventDefault()
     if (busy) return
-    const field = e.currentTarget.elements.namedItem('name')
+    const fields = e.currentTarget.elements
+    const field = fields.namedItem('name')
     const display_name = field.value.trim()
     setMessage('')
     if (display_name.length < 2) {
@@ -238,16 +239,31 @@ function Profile({ user, profile, onSave }) {
       field.focus()
       return
     }
+    const optional = key => fields.namedItem(key).value.trim() || null
+    const phone = optional('contact_phone')?.replace(/[ ()-]/g, '') || null
+    if (optional('contact_phone') && !/^\+?\d{7,15}$/.test(phone || '')) {
+      setError('Enter 7 to 15 digits, optionally starting with +.')
+      fields.namedItem('contact_phone').focus()
+      return
+    }
+    const details = {
+      display_name, contact_phone: phone, contact_email: optional('contact_email'),
+      barangay: optional('barangay'), skills: optional('skills'),
+      availability: optional('availability'), bio: optional('bio'),
+    }
     setBusy(true)
     setError('')
     try {
       const table = supabase.from('profiles')
-      const request = profile ? table.update({ display_name }).eq('id', user.id) : table.insert({ display_name })
+      const request = profile ? table.update(details).eq('id', user.id) : table.insert(details)
       const result = await request.select('id').single()
       if (result.error) throw result.error
       field.value = display_name
+      for (const [key, value] of Object.entries(details)) {
+        if (key !== 'display_name') fields.namedItem(key).value = value || ''
+      }
       setMessage('Profile saved.')
-      onSave({ display_name })
+      onSave(details)
     } catch (error) { setError(workspaceMessage(error)) }
     finally { setBusy(false) }
   }
@@ -266,9 +282,36 @@ function Profile({ user, profile, onSave }) {
     <article className="work-card">
       <h3>Volunteer profile</h3>
       <p id="name-hint">Hosts see your display name when you register. Changes apply to new registrations.</p>
-      <form onSubmit={save} className="work-form">
+      <form onSubmit={save} onChange={() => { setMessage(''); setError('') }} className="work-form">
         <label>Display name<input name="name" aria-describedby="name-hint" autoComplete="nickname" defaultValue={profile?.display_name || ''}
           minLength={2} maxLength={100} readOnly={busy} required /></label>
+        <p className="field-help">Everything below is optional and private to your account. Use fictional details for this prototype.</p>
+        <fieldset className="form-section" disabled={busy}>
+          <legend>Contact details</legend>
+          <div className="form-fields">
+            <div className="form-two">
+              <label>Phone number<input type="tel" name="contact_phone" autoComplete="tel" maxLength={30}
+                placeholder="09XX XXX XXXX" defaultValue={profile?.contact_phone || ''} /></label>
+              <label>Contact email<input type="email" name="contact_email" autoComplete="email" maxLength={254}
+                pattern=".+@.+[.].+" title="Use an address like name@example.org" aria-describedby="email-hint"
+                defaultValue={profile?.contact_email || ''} /></label>
+            </div>
+            <p className="field-help" id="email-hint">Your sign-in email stays the same.</p>
+            <label>Barangay<input name="barangay" maxLength={80} placeholder="e.g. Tibanga"
+              defaultValue={profile?.barangay || ''} /></label>
+          </div>
+        </fieldset>
+        <fieldset className="form-section" disabled={busy}>
+          <legend>About your volunteering</legend>
+          <div className="form-fields">
+            <label>Skills and interests<input name="skills" maxLength={160} placeholder="e.g. Tree planting, photography"
+              defaultValue={profile?.skills || ''} /></label>
+            <label>Availability<input name="availability" maxLength={100} placeholder="e.g. Saturday mornings"
+              defaultValue={profile?.availability || ''} /></label>
+            <label>Short bio (up to 400 characters)<textarea name="bio" maxLength={400} rows={3}
+              placeholder="What motivates you to volunteer?" defaultValue={profile?.bio || ''} /></label>
+          </div>
+        </fieldset>
         {error && <p className="work-message" role="alert">{error}</p>}
         {message && <p className="work-message" role="status">{message}</p>}
         <div className="work-actions"><button className="primary-btn" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button></div>
