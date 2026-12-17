@@ -78,16 +78,10 @@ export default function App() {
   const details = hash.startsWith('#activity/')
   const home = !workspace && !details && !['#organizers', '#events'].includes(hash)
   useEffect(() => {
-    const update = () => {
-      const next = window.location.hash
-      if (isWorkspace(hash) && ['#events', '#main', ''].includes(next)) {
-        setFilters({ query: '', category: 'All activities', status: 'Upcoming' })
-      }
-      setHash(next)
-    }
+    const update = () => setHash(window.location.hash)
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
-  }, [hash])
+  }, [])
   useEffect(() => {
     const main = document.getElementById('main')
     if (hash && !(workspace && document.getElementById('workspace-panel'))) main?.focus({ preventScroll: true })
