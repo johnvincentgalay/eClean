@@ -28,9 +28,19 @@ export function usePublicEvents() {
   const refresh = () => setRevision(n => n + 1)
   useEffect(() => {
     if (!supabase) return
+    // Other tabs and other reviewers cannot dispatch events into this window.
+    const refreshVisible = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    const timer = window.setInterval(refreshVisible, 60000)
+    document.addEventListener('visibilitychange', refreshVisible)
+    window.addEventListener('online', refreshVisible)
     window.addEventListener('eclean-events-changed', refresh)
     window.addEventListener('eclean-participation-changed', refresh)
     return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshVisible)
+      window.removeEventListener('online', refreshVisible)
       window.removeEventListener('eclean-events-changed', refresh)
       window.removeEventListener('eclean-participation-changed', refresh)
     }
