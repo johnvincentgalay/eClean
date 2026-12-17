@@ -430,11 +430,19 @@ code { font-size: .85rem; overflow-wrap: anywhere }
   .event-progress:has(button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
 .document-field, .document-list { display: grid; gap: var(--space-2) }
-.document-picker { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center }
+.document-picker { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; container-type: inline-size }
 .document-picker input { flex: 1 1 16rem; padding: var(--space-1); text-overflow: ellipsis }
+.document-name { display: none }
 .document-picker input::file-selector-button {
   background: var(--inset); color: var(--deep); font-weight: 700; border-radius: 5px;
   padding: 7px 10px; margin-right: var(--space-2); cursor: pointer;
+}
+/* Native controls truncate both the filename and empty hint on small phones. */
+@container (max-width: 21rem) {
+  .document-picker input { font-size: 0; padding: 0; flex: 1 1 7rem }
+  .document-picker input::file-selector-button { width: 100%; margin: 0; font-size: 1rem; min-height: 44px }
+  .document-picker .danger-btn { width: auto }
+  .document-name { display: block; flex-basis: 100%; order: 1; font-size: .875rem }
 }
 .document-list { padding: var(--space-4); gap: var(--space-3) }
 .document-list .section-heading { align-items: center }

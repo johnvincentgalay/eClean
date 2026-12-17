@@ -23,6 +23,7 @@ export function DocumentFields({ files, onChange, attempted, busy }) {
               aria-invalid={!!issue || (attempted && empty)}
               aria-describedby={issue ? name + '-error' : 'document-help'}
               onChange={e => onChange(kind, e.target.files[0])}/>
+            {file && <span className="document-name" aria-hidden="true">{file.name}</span>}
             {file && <button type="button" className="secondary-btn danger-btn" aria-label={'Remove ' + label}
               onClick={e => {
                 const picker = e.currentTarget.form.elements.namedItem(name)
