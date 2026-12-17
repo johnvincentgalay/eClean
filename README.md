@@ -24,7 +24,7 @@ Start with [Milestone 16 readiness, test evidence and release gates](docs/milest
 ## Try the workflow
 
 1. Save a display name. Host as an individual, or register an organization and wait for its approval.
-2. Submit a future activity with safety and participant arrangements. A separate administrator reviews it.
+2. Submit a future activity with safety and participant arrangements. Attach [hosting documents](docs/event-documents.md) when enabled. A separate administrator selects **Review and confirm events** and then **Confirm and publish**.
 3. Find the approved activity as another volunteer. Registration is automatic while space remains. No organization membership is required.
 4. Check the host roster, post updates and record attendance and outcomes after the activity ends.
 

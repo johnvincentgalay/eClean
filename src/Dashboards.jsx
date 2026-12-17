@@ -9,15 +9,17 @@ import { displayManila } from './event-time.js'
 import { parseParticipantInstructions, participantFields } from './participant-arrangements.js'
 import { managedOrganizations } from './host-event.js'
 import { eventConflict, reviewNote, suggestionFlags } from './moderation.js'
+import { documentColumns, documentsEnabled } from './event-documents.js'
+import { EventDocuments } from './EventDocuments.jsx'
 
 export { Metrics } from './Metrics.jsx'
 
 const queues = {
-  organization: { label: 'Organizations', icon: 'users', metric: 'pending_organizations', table: 'organizations', columns: 'id,name,description,created_by,created_at' },
   event: {
     label: 'Events', icon: 'calendar', metric: 'pending_events', table: 'events',
-    columns: 'id,title,description,creator_id,organization_id,organizations(name),category,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan,created_at'
+    columns: 'id,title,description,creator_id,organization_id,organizations(name),category,location,starts_at,ends_at,capacity,supplies,participant_instructions,permission_confirmed,safety_plan,waste_handover_plan,created_at' + documentColumns
   },
+  organization: { label: 'Organizations', icon: 'users', metric: 'pending_organizations', table: 'organizations', columns: 'id,name,description,created_by,created_at' },
   suggestion: { label: 'Location suggestions', icon: 'pin', metric: 'pending_suggestions', table: 'location_suggestions', columns: 'id,location,category,description,created_at' },
   history: { label: 'Review history', icon: 'clock', table: 'review_history', columns: 'id,target_type,target_label,decision,note,reviewer_id,created_at' }
 }
@@ -107,19 +109,27 @@ function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
       setError('This activity has already started and cannot be approved.')
       return
     }
-    const action = decision === 'approved' ? 'Approve' : 'Reject'
+    const publishing = decision === 'approved' && tab === 'event'
+    const action = publishing ? 'Confirm and publish' : decision === 'approved' ? 'Approve' : 'Reject'
     const correction = shared && decision === 'rejected'
     const notice = correction ? ' The host will see the rejection reason.' : ''
-    if (!window.confirm(action + ' “' + label + '”? This decision will be saved to review history.' + notice)) return
+    const schedule = publishing ? ' for ' + displayManila(item.starts_at) + ' PHT' : ''
+    if (!window.confirm(action + ' “' + label + '”' + schedule + '? This decision will be saved to review history.' + notice)) return
     setBusy(item.id)
     try {
-      const result = correction
-        ? await supabase.rpc('request_correction', { p_type: tab, p_id: item.id, p_reason: note })
-        : await supabase.rpc('review_submission', { p_type: tab, p_id: item.id, p_decision: decision, p_note: note })
+      let result
+      if (publishing && documentsEnabled) {
+        result = await supabase.rpc('confirm_event', { p_event: item.id, p_start: item.starts_at, p_end: item.ends_at, p_note: note })
+      } else if (correction) {
+        result = await supabase.rpc('request_correction', { p_type: tab, p_id: item.id, p_reason: note })
+      } else {
+        result = await supabase.rpc('review_submission', { p_type: tab, p_id: item.id, p_decision: decision, p_note: note })
+      }
       if (result.error) throw result.error
       onSuccess(label + ' was ' + decision + '.')
-    } catch {
-      setError('Could not confirm this decision. Refresh the queue and check review history before retrying.')
+    } catch (err) {
+      setError(err.code === 'P0002' ? 'This event changed. Refresh the queue and review the latest schedule.'
+        : 'Could not confirm this decision. Refresh the queue and check review history before retrying.')
     } finally {
       setBusy(null)
     }
@@ -141,9 +151,11 @@ function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
           {locationUploads && <LocationPhoto item={item} reviewer/>}</>
       : <p className="event-instructions">{item.description}</p>}
     {tab === 'event' && <EventReview event={item}/>}
+    {tab === 'event' && !conflict && <EventDocuments event={item}/>}
     {!conflict &&
       <form className="work-form review-decision" onSubmit={review} aria-labelledby={'decision-' + item.id}>
-        <h4 id={'decision-' + item.id}>Review decision<span className="sr-only"> for {label}</span></h4>
+        <h4 id={'decision-' + item.id}>{tab === 'event' ? 'Event confirmation' : 'Review decision'}<span className="sr-only"> for {label}</span></h4>
+        {tab === 'event' && <p className="field-help">Check the schedule, site arrangements and any attachments. Confirming makes this event visible to volunteers.</p>}
         {tab === 'suggestion' && <label>Flag for review history (optional)
           <select name="flag" defaultValue="" disabled={saving} onChange={() => setNoteError('')}>
             <option value="">No flag</option>
@@ -160,7 +172,7 @@ function Submission({ item, tab, userId, managed, busy, setBusy, onSuccess }) {
         {error && <p className="work-message" role="alert">{error}</p>}
         {saving && <p className="work-message" role="status">Saving decision…</p>}
         <div className="work-actions">
-          <button className="primary-btn" type="submit" value="approved" disabled={!!busy || started}><Icon name="check" size={18}/>Approve</button>
+          <button className="primary-btn" type="submit" value="approved" disabled={!!busy || started}><Icon name="check" size={18}/>{tab === 'event' ? 'Confirm and publish' : 'Approve'}</button>
           <button className="secondary-btn danger-btn" type="submit" value="rejected" disabled={!!busy}><Icon name="close" size={18}/>Reject</button>
         </div>
       </form>}
@@ -173,7 +185,7 @@ export default function AdminDashboard({ user, organizations, memberships, onRev
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(null)
   const [revision, setRevision] = useState(0)
-  const [tab, setTab] = useState('organization')
+  const [tab, setTab] = useState('event')
   const [page, setPage] = useState(0)
   const confirmation = useRef(null)
   const queueTitle = useRef(null)
@@ -229,10 +241,9 @@ export default function AdminDashboard({ user, organizations, memberships, onRev
       <h2>Administrator dashboard</h2>
       <p>Review submissions before publication or look up a past decision. Approval on eClean does not grant government permission or certify safety.</p>
     </div>
-    <MetricSummary scope="admin" state={totals}/>
     <div className="review-controls">
       <div className="section-heading">
-        <h3 tabIndex={-1} ref={queueTitle}>Review queue</h3>
+        <h3 tabIndex={-1} ref={queueTitle}>{tab === 'event' ? 'Events awaiting confirmation' : 'Review queue'}</h3>
         <button className="secondary-btn" disabled={!!busy || (!rows && !error)} onClick={() => { setRevision(n => n + 1); setMessage('') }}>
           <Icon name="refresh" size={18}/>Refresh
         </button>
@@ -259,7 +270,7 @@ export default function AdminDashboard({ user, organizations, memberships, onRev
     {!rows && !error && <p className="empty" role="status">Loading {queues[tab].label.toLowerCase()}…</p>}
     {rows?.length === 0 && <div className="empty" role="status">
       <Icon name={history ? 'clock' : 'check'} size={20}/>
-      <strong>{history ? 'No recorded decisions yet.' : 'No pending submissions.'}</strong>
+      <strong>{history ? 'No recorded decisions yet.' : tab === 'event' ? 'No events awaiting confirmation.' : 'No pending submissions.'}</strong>
       <p>{history ? 'Saved approvals and rejections will appear here.' : 'Select another queue or refresh to check again.'}</p>
     </div>}
     {rows?.slice(0, pageSize).map(item => history
@@ -271,5 +282,6 @@ export default function AdminDashboard({ user, organizations, memberships, onRev
       <span role="status">Page {page + 1}</span>
       <button className="secondary-btn" disabled={!!busy || !rows || rows.length <= pageSize} onClick={() => changePage(page + 1)}>Next</button>
     </div>}
+    <MetricSummary scope="admin" state={totals}/>
   </section>
 }

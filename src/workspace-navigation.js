@@ -25,7 +25,7 @@ export function resolveSection(hash, sections) {
 export function activityStatus(event, now = Date.now()) {
   if (event.lifecycle_status === 'canceled') return 'Canceled'
   if (event.lifecycle_status === 'completed') return 'Completed'
-  if (!event.starts_at) return 'Sample'
+  if (!event.starts_at) return 'Unavailable'
   if (![event.starts_at, event.ends_at].every(value => Number.isFinite(Date.parse(value)))) return 'Unavailable'
   if (Date.parse(event.ends_at) <= now) return 'Ended'
   if (Date.parse(event.starts_at) <= now) return 'In progress'

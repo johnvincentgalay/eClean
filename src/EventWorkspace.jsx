@@ -4,6 +4,8 @@ import { displayManila } from './event-time.js'
 import { eventSchedule, managedOrganizations, manilaInput, readEventDraft, revisionDraft, saveEventDraft } from './host-event.js'
 import { activityStatus } from './workspace-navigation.js'
 import EventForm from './EventForm.jsx'
+import { documentColumns } from './event-documents.js'
+import { EventDocuments } from './EventDocuments.jsx'
 import ParticipantManager from './ParticipantManager.jsx'
 import { CompletionManager } from './Completion.jsx'
 import { Metrics } from './Dashboards.jsx'
@@ -42,7 +44,7 @@ export default function EventWorkspace({ organizations, memberships, user, creat
         const scope = orgIds ? own + ',organization_id.in.(' + orgIds + ')' : own
         const rows = []
         do {
-          const result = await supabase.from('events').select(columns, { count: 'exact' }).or(scope)
+          const result = await supabase.from('events').select(columns + documentColumns, { count: 'exact' }).or(scope)
             .eq('registrants.status', 'registered').order('created_at', { ascending: false }).order('id')
             .range(rows.length, rows.length + 99).abortSignal(signal)
           if (signal.aborted) return
@@ -231,6 +233,7 @@ function HostEvent({ event, host, userId, revision }) {
       <p>Revise a copy to submit new details for review. The original decision stays on record. Existing registrations stay with this event.</p>
       <div className="work-actions"><button className="secondary-btn" disabled={busy} onClick={revise}>Revise as a new event</button></div>
     </>}
+    {!!event.event_documents?.length && <EventDocuments event={event}/>}
     <ParticipantManager event={event} onCount={setCount} revision={revision}/>
     <CompletionManager event={event}/>
     {scheduled && status === 'Upcoming' && <details>

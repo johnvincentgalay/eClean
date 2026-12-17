@@ -89,6 +89,8 @@ if [[ ${ECLEAN_QA_CANDIDATES:-0} == 1 ]]; then
   for candidate in supabase/candidates/*.sql; do
     psql -Xq -v ON_ERROR_STOP=1 -1 -f "$candidate"
   done
+elif [[ ${ECLEAN_QA_DOCUMENTS:-0} == 1 ]]; then
+  psql -Xq -v ON_ERROR_STOP=1 -1 -f supabase/candidates/*_13_*.sql
 fi
 (
   export PGRST_DB_URI=postgres://authenticator:$rest_password@127.0.0.1:$PGPORT/$PGDATABASE?sslmode=disable
@@ -102,10 +104,13 @@ export ECLEAN_QA_DIR=$work
 # Test the default client against the nine hosted migrations, even if local
 # development flags enable the pending count RPC or optional Storage writes.
 export VITE_ENABLE_EVENT_AVAILABILITY=false VITE_ENABLE_PRIVATE_EVIDENCE=false
-export VITE_ENABLE_HOST_FEEDBACK=false VITE_ENABLE_LOCATION_EVIDENCE=false
+export VITE_ENABLE_EVENT_DOCUMENTS=false VITE_ENABLE_HOST_FEEDBACK=false VITE_ENABLE_LOCATION_EVIDENCE=false
 if [[ ${ECLEAN_QA_CANDIDATES:-0} == 1 ]]; then
   export VITE_ENABLE_EVENT_AVAILABILITY=true VITE_ENABLE_HOST_FEEDBACK=true
-  export VITE_ENABLE_LOCATION_EVIDENCE=true VITE_ENABLE_PRIVATE_EVIDENCE=true
+  export VITE_ENABLE_EVENT_DOCUMENTS=true VITE_ENABLE_LOCATION_EVIDENCE=true VITE_ENABLE_PRIVATE_EVIDENCE=true
+fi
+if [[ ${ECLEAN_QA_DOCUMENTS:-0} == 1 ]]; then
+  export VITE_ENABLE_EVENT_DOCUMENTS=true
 fi
 export VITE_SUPABASE_URL=https://eclean.invalid VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_local_qa
 npm run build -- --outDir "$work/dist" --bypass-lock

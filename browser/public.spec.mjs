@@ -14,15 +14,15 @@ test('directory combines search and category and can recover from no results', a
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto('/#events')
-  await expect(page.getByLabel('Prototype notice')).toContainText('fictional')
-  await expect(cards(page)).toHaveCount(3)
+  await expect(page.locator('.directory')).not.toContainText(/demo|sample|fictional|example/i)
+  await expect(cards(page)).toHaveCount(6)
   await page.getByLabel('Search activities').fill('coastal')
   await expect(cards(page)).toHaveCount(1)
   await page.getByLabel('Activity type').selectOption('Tree planting')
   await expect(cards(page)).toHaveCount(0)
   await expect(page.getByText('No activities found.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
   expect(errors).toEqual([])
 })
 
@@ -43,11 +43,11 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
   test('public navigation, details and forms fit at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     for (const [hash, heading] of [['', 'Cleaner communities'], ['events', 'Explore activities'],
-      ['activity/demo-coast', 'Coastal cleanup'], ['organizers', 'Host an activity'], ['signup', 'Community workspace']]) {
+      ['activity/saray-shoreline', 'Coastal cleanup'], ['organizers', 'Host an activity'], ['signup', 'Community workspace']]) {
       await page.goto('/#' + hash)
       await expect(page.locator('h1')).toContainText(heading)
       await page.evaluate(() => document.fonts.ready)
-      if (!hash) await expect(cards(page)).toHaveCount(3)
+      if (!hash) await expect(cards(page)).toHaveCount(6)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       expect(overflow, hash).toBeLessThanOrEqual(1)
       await checkControls(page, hash + ' ' + width)
@@ -76,7 +76,7 @@ test('category shortcuts and search survive details and workspace navigation', a
   await expect(cards(page)).toHaveCount(1)
   await page.getByLabel('Search activities').fill('Iligan')
   await cards(page).getByRole('link', { name: /View details/ }).click()
-  await expect(page).toHaveURL(/#activity\/demo-trees$/)
+  await expect(page).toHaveURL(/#activity\/tibanga-trees$/)
   await expect(page.getByText('Safety on site')).toBeVisible()
   await page.getByText(/Safety plan and materials/).click()
   await expect(page.getByText(/Return unused seedlings/)).toBeVisible()
@@ -90,7 +90,7 @@ test('category shortcuts and search survive details and workspace navigation', a
   await expect(page.getByLabel('Search activities')).toHaveValue('Iligan')
   await expect(cards(page)).toHaveCount(1)
   await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
 })
 
 test('an unavailable activity reveals no private details', async ({ page }) => {
@@ -98,7 +98,7 @@ test('an unavailable activity reveals no private details', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Activity unavailable' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Register for event' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to activities' }).click()
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
 })
 
 test('direct workspace link, mobile disclosure and Escape focus return', async ({ page }) => {
@@ -114,7 +114,7 @@ test('direct workspace link, mobile disclosure and Escape focus return', async (
   await expect(navigation(page)).toBeHidden()
   await menu.click()
   await navigation(page).getByRole('link', { name: 'Explore activities' }).click()
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
   await expect(navigation(page)).toBeHidden()
 })
 
@@ -142,7 +142,7 @@ test('Empty search recovery returns all examples and keeps keyboard focus useful
   await page.getByLabel('Search activities').fill('no-match-'.repeat(18))
   await expect(cards(page)).toHaveCount(0)
   await page.getByRole('button',{name:'Show upcoming activities'}).click()
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
   await expect(page.getByLabel('Search activities')).toBeFocused()
 })
 
@@ -154,7 +154,7 @@ test('Home actions reach the directory and the protected host workflow by keyboa
   await explore.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/#events$/)
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
   await page.goBack()
   await explore.focus()
   await page.keyboard.press('Tab')
@@ -171,7 +171,7 @@ test('a late mobile landscape failure keeps the controls and directory in place'
   await page.route('**/images/eclean-hero-landscape.webp', route => pending.resolve(route))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   const route = await pending.promise
-  await expect(cards(page)).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(6)
   await page.evaluate(() => document.fonts.ready)
   const positions = () => page.locator('.hero h1, .hero-actions a, .directory')
     .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))

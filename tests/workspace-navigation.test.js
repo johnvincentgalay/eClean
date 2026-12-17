@@ -23,6 +23,6 @@ test('activity status distinguishes closed, ended and active events',()=>{
  assert.equal(activityStatus({...base,lifecycle_status:'completed'},now),'Completed')
  assert.equal(activityStatus({...base,starts_at:'2026-12-10T02:00:00Z'},now),'In progress')
  assert.equal(activityStatus({...base,starts_at:'2026-12-10T01:00:00Z',ends_at:'2026-12-10T02:00:00Z'},now),'Ended')
- assert.equal(activityStatus({},now),'Sample')
+ assert.equal(activityStatus({},now),'Unavailable')
  assert.equal(filterActivityStatus([base,{...base,lifecycle_status:'canceled'}],'Upcoming',now).length,1)
 })

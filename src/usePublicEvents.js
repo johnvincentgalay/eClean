@@ -47,5 +47,5 @@ export function usePublicEvents() {
     })
     return () => controller.abort()
   }, [revision])
-  return { ...state, demo: !supabase, refresh }
+  return { ...state, readOnly: !supabase, refresh }
 }

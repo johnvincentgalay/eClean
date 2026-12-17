@@ -1,12 +1,12 @@
 # Review and reporting
 
-Open **Administration** with a verified platform administrator account. Pending organizations, events and location suggestions appear in separate queues, oldest first. Each page shows up to ten items. **Review history** shows recent decisions first. Refresh before retrying an uncertain decision.
+Choose **Review and confirm events** on the administrator overview, or open **Administration**. The Events queue opens first. Pending organizations, events and location suggestions appear in separate queues, oldest first. Each page shows up to ten items. **Review history** shows recent decisions first. Refresh before retrying an uncertain decision.
 
 ## Review checklist
 
 1. Check the host, purpose, public meeting point, Manila schedule and capacity. Review eligibility, guardian arrangements, supplies, public contact, accessibility, offline arrangements, first aid and supervision. Older events may contain these in free text.
 2. Check site permission, safe access, weather decisions, protective equipment, hazard referral and the category-specific handover or site plan. Decline an incomplete submission and explain what should change. Approval authorizes publication only. The organizer remains responsible for permissions and site safety.
-3. Ask another administrator to review an event you created or manage. A schedule that has already started cannot be approved.
+3. Download any [hosting documents](event-documents.md) and check them before selecting **Confirm and publish**. Verify the title and Philippine schedule in the prompt. Ask another administrator to review an event you created or manage. A schedule that has already started cannot be approved.
 4. For location suggestions, use **Duplicate**, **Misleading**, **Potential hazard** or **Privacy concern** if appropriate. These are human judgments saved as prefixes in review notes. They do not automatically reject a suggestion or detect hazards.
 5. Confirm the action and check history. Rejections require an explanation. Omit private details from notes. Submitters can see status, while decision notes remain administrator-only.
 

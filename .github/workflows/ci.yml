@@ -78,6 +78,11 @@ jobs:
           done
           bash tests/db/concurrency.sh
 
+      - name: Verify private event documents and schedule confirmation
+        run: |
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -1 -f supabase/candidates/*_13_*.sql
+          psql -h localhost -U postgres -d eclean_test -v ON_ERROR_STOP=1 -f tests/db/event-documents.sql
+
   browser-smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -104,7 +109,7 @@ jobs:
       - name: Verify registration with email confirmation required
         run: PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CONFIRMATION=1 bash browser/isolated.sh
       - name: Verify opt-in correction delivery in a second, disposable cluster
-        run: PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CANDIDATES=1 bash browser/isolated.sh -g 'M16 C|M16 F|M16 H'
+        run: PATH="$(pg_config --bindir):$PATH" ECLEAN_QA_CANDIDATES=1 bash browser/isolated.sh -g 'M16 C|M16 F|M16 H|Hosting documents'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

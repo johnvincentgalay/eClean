@@ -14,7 +14,7 @@ import WorkspaceNav, { useWorkspaceNavigation } from './WorkspaceNav.jsx'
 export default function Account({ user, ready, expired, signingOut, signOut, signOutError, hash, onProfileSaved }) {
   if (!supabase) return <section className="workspace work-card auth-card" id="account">
     <Icon name="users" size={28}/><h1>Community workspace</h1>
-    <p className="notice">This preview uses fictional activities. Sign-in requires a configured Supabase project. <a href="#events">Explore examples</a></p>
+    <p className="notice">Sign-in is unavailable. You can still <a href="#events">explore activities</a>.</p>
   </section>
   if (!ready) return <p role="status">Checking your session…</p>
   return <section className="workspace" id="account">
@@ -144,6 +144,7 @@ function Workspace({ user, hash, onProfileSaved, signOut, signingOut }) {
           <p>{profile ? 'Find your next activity or bring volunteers together for a project of your own.'
             : 'Save a display name so hosts can identify you when you register.'}</p>
           <div className="quick-actions">
+            {admin && <a href="#admin-workspace" className="primary-btn"><Icon name="shield" size={18}/>Review and confirm events</a>}
             {!profile && <a href="#profile-workspace" className="primary-btn"><Icon name="person" size={18}/>Set up your profile</a>}
             <a className={profile ? 'primary-btn' : 'secondary-btn'} href="#events"><Icon name="search" size={18}/>Find an activity</a>
             <a className="secondary-btn" href="#participation"><Icon name="calendar" size={18}/>View my registrations</a>
