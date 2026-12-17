@@ -119,7 +119,7 @@ button:is(.primary-btn,.secondary-btn,.danger-btn,.text-btn):disabled, a[aria-di
 .hero + .directory { margin-top: 32px }
 .directory .section-heading { margin-bottom: 20px }
 .directory h2 { font-size: clamp(1.55rem, 2.9vw, 2rem) }
-.demo-note, .count, .field-help { font-size: .875rem; color: var(--muted); font-weight: 500 }
+.count, .field-help { font-size: .875rem; color: var(--muted); font-weight: 500 }
 .directory-tools {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   padding: var(--space-4) var(--space-5); margin-bottom: var(--space-5)
@@ -426,6 +426,27 @@ code { font-size: .85rem; overflow-wrap: anywhere }
 
 /* Event submission */
 .event-progress { display: grid; gap: var(--space-2); grid-template-columns: repeat(3, minmax(0, 1fr)) }
+@container app (min-width: 45.01rem) {
+  .event-progress:has(button:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+}
+.document-field, .document-list { display: grid; gap: var(--space-2) }
+.document-picker { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; container-type: inline-size }
+.document-picker input { flex: 1 1 16rem; padding: var(--space-1); text-overflow: ellipsis }
+.document-name { display: none }
+.document-picker input::file-selector-button {
+  background: var(--inset); color: var(--deep); font-weight: 700; border-radius: 5px;
+  padding: 7px 10px; margin-right: var(--space-2); cursor: pointer;
+}
+/* Native controls truncate both the filename and empty hint on small phones. */
+@container (max-width: 21rem) {
+  .document-picker input { font-size: 0; padding: 0; flex: 1 1 7rem }
+  .document-picker input::file-selector-button { width: 100%; margin: 0; font-size: 1rem; min-height: 44px }
+  .document-picker .danger-btn { width: auto }
+  .document-name { display: block; flex-basis: 100%; order: 1; font-size: .875rem }
+}
+.document-list { padding: var(--space-4); gap: var(--space-3) }
+.document-list .section-heading { align-items: center }
+.document-list .section-heading + .section-heading { border-top: 1px solid var(--line); padding-top: var(--space-3) }
 .event-progress button { flex-direction: column; gap: var(--space-1) }
 .event-progress button:has(.ui-icon) { background: var(--soft) }
 .event-create-form label ~ .field-help { margin-top: var(--space-1); max-width: 74ch }
@@ -510,7 +531,7 @@ code { font-size: .85rem; overflow-wrap: anywhere }
   .review-nav .ui-icon { display: none }
 }
 @container (min-width: 46rem) {
-  .review-nav { grid-template-columns: 1.2fr .85fr 1.55fr 1fr }
+  .review-nav { grid-template-columns: .85fr 1.2fr 1.55fr 1fr }
   .review-nav button { justify-content: center; text-align: center }
 }
 .review-evidence {

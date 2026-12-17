@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
 import { categories } from './events.js'
 import { readinessFor } from './event-readiness.js'
+import { DocumentFields } from './EventDocuments.jsx'
+import { documentIssue, documentKinds, documentsEnabled, encodeDocuments } from './event-documents.js'
 import { clearEventDraft, eventFields, eventPayload, manilaInput, readEventDraft, saveEventDraft } from './host-event.js'
 import Icon from './Icon.jsx'
 
@@ -25,12 +27,15 @@ export default function EventForm({ userId, eligible, onCreated }) {
   const [saved, setSaved] = useState(() => Object.keys(draft).length > 0)
   // Keep confirmations out of the draft, even for a copied submission.
   const [confirmed, setConfirmed] = useState({})
+  const [files, setFiles] = useState({})
+  const [pickerVersion, setPickerVersion] = useState(0)
   const [touched, setTouched] = useState({})
   const [attempted, setAttempted] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
   const dirty = Object.keys(draft).length > 0
+  const hasFiles = Object.keys(files).length > 0
   const category = draft.category || categories[0]
   const host = draft.host_type || 'individual'
   // A previously selected organization may no longer be available. Never
@@ -71,6 +76,13 @@ export default function EventForm({ userId, eligible, onCreated }) {
   if (!draft.end || draft.end <= draft.start) issues.end = 'Choose an end time after the start.'
   const capacity = Number(draft.capacity)
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) issues.capacity = 'Enter a whole number from 1 to 10,000.'
+  if (documentsEnabled) {
+    if (!hasFiles) issues.document_proposal = 'Attach at least one hosting document.'
+    for (const [kind, file] of Object.entries(files)) {
+      const issue = documentIssue(file)
+      if (issue) issues['document_' + kind] = issue
+    }
+  }
   const outstanding = checks.filter(check => !confirmed[check.name])
   const unfinished = new Set([...Object.keys(issues), ...outstanding.map(check => check.name)])
   const sections = [
@@ -78,10 +90,25 @@ export default function EventForm({ userId, eligible, onCreated }) {
     ['Participants', arrangements.map(([name]) => name)],
     ['Safety', [...safety.map(([name]) => name), ...checks.map(check => check.name)]]
   ]
+  if (documentsEnabled) sections.push(['Documents', Object.keys(documentKinds).map(kind => 'document_' + kind)])
+
+  function changeFile(kind, file) {
+    const next = { ...files }
+    if (file) next[kind] = file
+    else delete next[kind]
+    setFiles(next)
+    setError('')
+  }
 
   function change(e) {
     const { name, value } = e.target
     if (name === 'category') setConfirmed({})
+    if ((name === 'host_type' || name === 'org') && hasFiles) {
+      // Prevent sending the previous host's documents to another organization.
+      if (!window.confirm('Changing hosts will remove the selected files. Continue?')) return
+      setFiles({})
+      setPickerVersion(n => n + 1)
+    }
     const next = { ...draft, [name]: value }
     setDraft(next)
     setSaved(saveEventDraft(userId, next))
@@ -123,9 +150,11 @@ export default function EventForm({ userId, eligible, onCreated }) {
   }
 
   function discard(event) {
-    if (!window.confirm('Discard this event draft and all confirmations?')) return
+    if (!window.confirm('Discard this draft, selected files and all confirmations?')) return
     clearEventDraft(userId)
     setDraft({})
+    setFiles({})
+    setPickerVersion(n => n + 1)
     setConfirmed({})
     setTouched({})
     setAttempted(false)
@@ -152,14 +181,27 @@ export default function EventForm({ userId, eligible, onCreated }) {
     setBusy(true)
     setError('')
     try {
-      // On migration 09 the organization read policy cannot see a new
-      // event within INSERT RETURNING. Fetch the list after commit instead.
-      const { error } = await supabase.from('events').insert(values)
+      let documents
+      if (documentsEnabled) {
+        try {
+          documents = await encodeDocuments(files)
+        } catch (err) {
+          setAttempted(true)
+          setError(err instanceof DOMException ? 'Could not read a file. Select it again.' : err.message)
+          return
+        }
+      }
+      // On 09 avoid INSERT RETURNING for organization hosts. On 13 save
+      // the whole submission atomically and never silently drop attachments.
+      const { error } = documentsEnabled
+        ? await supabase.rpc('submit_event_with_documents', { p_event: values, p_documents: documents })
+        : await supabase.from('events').insert(values)
       if (error) throw error
       clearEventDraft(userId)
       onCreated()
     } catch (err) {
-      setError(err.code === '42501'
+      setError(err.code === 'PGRST202' ? 'Document submission is unavailable. Your files have not been submitted.'
+        : err.code === '42501'
         ? 'Check your sign-in, organization access and future start time, then try again.'
         : 'We could not confirm submission. Check My events before trying again to avoid sending a duplicate.')
     } finally {
@@ -170,7 +212,7 @@ export default function EventForm({ userId, eligible, onCreated }) {
 
   return <article className="work-card event-create-card">
     <h3>Submission checklist</h3>
-    <p>All fields are required. Use only public details. An administrator reviews the event before publication.</p>
+    <p>Complete each section. Event details will be public after admin confirmation.{documentsEnabled && ' Hosting documents stay private.'}</p>
     <form onSubmit={submit} onInvalid={() => setAttempted(true)} className="work-form event-create-form">
       <div className="event-progress" role="group" aria-label="Jump to a section or its first unfinished field">
         {sections.map(([title, names], index) => {
@@ -191,7 +233,7 @@ export default function EventForm({ userId, eligible, onCreated }) {
             <strong>{dirty ? 'Draft saved in this tab.' : 'This tab saves your draft as you type.'}</strong>{' '}
             Reconfirm safety and permission if you leave or change activity type.
           </p>}
-        {dirty && <button type="button" className="secondary-btn danger-btn" disabled={busy} onClick={discard}>Discard draft</button>}
+        {(dirty || hasFiles) && <button type="button" className="secondary-btn danger-btn" disabled={busy} onClick={discard}>Discard draft</button>}
       </div>
       <fieldset className="form-section" disabled={busy}>
         <legend>1. Event information</legend>
@@ -257,6 +299,7 @@ export default function EventForm({ userId, eligible, onCreated }) {
           </div>
         </div>
       </fieldset>
+      {documentsEnabled && <DocumentFields key={pickerVersion} files={files} onChange={changeFile} attempted={attempted} busy={busy}/>}
       {attempted && !error && unfinished.size > 0 &&
         <p className="work-message" role="alert">Complete the remaining fields and confirmations before submitting.</p>}
       {error && <p className="work-message" role="alert">{error}</p>}

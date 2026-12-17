@@ -30,7 +30,7 @@ function EventFacts({ event, status, full = false }) {
       {event.capacity} {event.capacity === 1 ? 'volunteer' : 'volunteers'}
       {status === 'Upcoming' && <strong>{event.remaining == null ? ' · Subject to availability'
         : event.remaining === 0 ? ' · Full' : ' · ' + event.remaining + (event.remaining === 1 ? ' place left' : ' places left')}</strong>}
-      {!['Upcoming', 'Sample'].includes(status) && ' · Registration closed'}
+      {status !== 'Upcoming' && ' · Registration closed'}
     </dd></div>
   </dl>
 }
@@ -47,7 +47,7 @@ function EventCard({ event, status, home }) {
   </article>
 }
 
-function ActivityDetails({ event, demo, user, ready, remember, status }) {
+function ActivityDetails({ event, readOnly, user, ready, remember, status }) {
   const info = parseParticipantInstructions(event.participant_instructions)
   return <article className="activity-details">
     <ActivityTags event={event} status={status}/>
@@ -58,7 +58,7 @@ function ActivityDetails({ event, demo, user, ready, remember, status }) {
         <EventFacts event={event} status={status} full/>
         <p className="field-help">Philippine time (UTC+8)</p>
         <div className="join-panel">
-          {demo ? <p className="notice">This is a fictional example. Registration is unavailable.</p> : <>
+          {readOnly ? <p className="notice">Registration is unavailable.</p> : <>
             {status === 'Upcoming' && <p>Check the safety plan before joining. Registration is automatic while spaces remain. No organization membership is required.</p>}
             <EventJoin key={user?.id || 'guest'} {...{ event, user, ready, remember, status }}/>
           </>}
@@ -90,7 +90,7 @@ function ActivityDetails({ event, demo, user, ready, remember, status }) {
 }
 
 export default function Directory({ home, id, filters, setFilters, user, ready, remember }) {
-  const { items, demo, loading, error, refresh } = usePublicEvents()
+  const { items, readOnly, loading, error, refresh } = usePublicEvents()
   const search = useRef(null)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -98,15 +98,16 @@ export default function Directory({ home, id, filters, setFilters, user, ready, 
     return () => clearInterval(timer)
   }, [])
   const { category, query, status } = filters
-  const visible = filterActivityStatus(filterEvents(items, query, category), demo ? 'All statuses' : status, now)
+  const visible = filterActivityStatus(filterEvents(items, query, category), status, now)
   const change = patch => setFilters(previous => ({ ...previous, ...patch }))
   const failure = error && <div className="work-message" role="alert">{error} <button className="secondary-btn" onClick={refresh}>Retry</button></div>
   const wait = <p role="status" className="notice">Loading activities…</p>
   if (id != null) {
-    const event = items.find(row => row.id === id)
+    const legacy = { 'demo-coast': 'saray-shoreline', 'demo-trees': 'tibanga-trees', 'demo-recycle': 'palao-recycling' }
+    const event = items.find(row => row.id === id || (readOnly && row.id === legacy[id]))
     return <>
       <a className="back-link" href="#events"><Icon name="back" size={18}/>Back to activities</a>
-      {failure || (event ? <ActivityDetails key={id} {...{ event, demo, user, ready, remember }} status={demo ? 'Sample' : activityStatus(event, now)}/>
+      {failure || (event ? <ActivityDetails key={id} {...{ event, readOnly, user, ready, remember }} status={activityStatus(event, now)}/>
         : loading ? wait : <div className="empty"><h1>Activity unavailable</h1><p>It may be awaiting review or the link may be incorrect.</p></div>)}
     </>
   }
@@ -119,8 +120,7 @@ export default function Directory({ home, id, filters, setFilters, user, ready, 
   return <section className="directory" aria-labelledby="directory-title">
     <div className="section-heading">
       <Heading id="directory-title">Explore activities</Heading>
-      {demo ? <p className="demo-note" role="note" aria-label="Prototype notice">Preview · All activities are fictional examples</p>
-        : <button className="secondary-btn" disabled={loading} onClick={refresh}><Icon name="refresh" size={16}/>Refresh</button>}
+      {!readOnly && <button className="secondary-btn" disabled={loading} onClick={refresh}><Icon name="refresh" size={16}/>Refresh</button>}
     </div>
     <div className="directory-tools" role="search" aria-label="Activity filters">
       <div className="directory-toolbar">
@@ -136,11 +136,11 @@ export default function Directory({ home, id, filters, setFilters, user, ready, 
             {[allTypes, ...categories].map(type => <option key={type} value={type}>{type === categories[3] ? 'Other activities' : type}</option>)}
           </select>
         </label>}
-        {!demo && <label><span className={home ? 'sr-only' : ''}>Activity status</span>
+        <label><span className={home ? 'sr-only' : ''}>Activity status</span>
           <select value={status} onChange={e => change({ status: e.target.value })}>
             {statuses.map(value => <option key={value}>{value}</option>)}
           </select>
-        </label>}
+        </label>
       </div>
       <div className="category-actions">
         {home && <div className="type-options" role="group" aria-label="Filter by activity type">
@@ -157,7 +157,7 @@ export default function Directory({ home, id, filters, setFilters, user, ready, 
       </div>
     </div>
     {failure || (loading && !items.length ? wait : visible.length
-      ? <div className="event-grid">{visible.map(event => <EventCard home={home} key={event.id} event={event} status={demo ? 'Sample' : activityStatus(event, now)}/>)}</div>
+      ? <div className="event-grid">{visible.map(event => <EventCard home={home} key={event.id} event={event} status={activityStatus(event, now)}/>)}</div>
       : <div className="empty">
         <Icon name="calendar" size={30}/><strong>No activities found.</strong>
         {(category !== allTypes || query) ? <><p>Try a different activity, host or place.</p><button className="secondary-btn" onClick={reset}>Show upcoming activities</button></> : status === 'Upcoming'

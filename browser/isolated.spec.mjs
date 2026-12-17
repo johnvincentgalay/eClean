@@ -8,6 +8,12 @@ import { readFile } from 'node:fs/promises'
 async function localGateway(route) {
   const request = route.request()
   const {pathname, search} = new URL(request.url())
+  // This isolated gateway has no Storage server. The baseline fixtures have
+  // no photo drafts. Dedicated site upload tests override this list response.
+  // Hosting documents always go through real PostgREST and PostgreSQL.
+  if (request.method() === 'POST' && /^\/storage\/v1\/object\/list\/eclean-(event|location)-evidence$/.test(pathname)) {
+    return route.fulfill({json:[]})
+  }
   const port = pathname.startsWith('/auth/v1/') ? 55487
     : pathname.startsWith('/rest/v1/') ? 55488 : null
   if (!port) return route.abort()
@@ -140,7 +146,10 @@ test('isolated authentication and profiles', async () => {
   await signIn(organizer, 'organizer')
 })
 
-async function create(page, title, org, planting = false, schedule = {}) {
+const withDocuments = process.env.VITE_ENABLE_EVENT_DOCUMENTS === 'true'
+const proposal = { name: 'private-plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nEvent plan\n%%EOF') }
+
+async function create(page, title, org, planting = false, schedule = {}, beforeSubmit) {
   await section(page, 'event-create')
   const form = page.locator('.event-create-form')
   if (org) {
@@ -175,6 +184,8 @@ async function create(page, title, org, planting = false, schedule = {}) {
     await layouts(page,'create')
   }
   for (const box of await form.getByRole('checkbox').all()) await box.check()
+  if (beforeSubmit) await beforeSubmit(form)
+  else if (withDocuments) await form.locator('[name=document_proposal]').setInputFiles(proposal)
   await button(form,'Submit event for review').click()
   await expect(entry(page,title)).toContainText(/pending|awaiting review/i)
 }
@@ -193,7 +204,7 @@ async function review(page, type, title, screenshot=false) {
     await expect(item.getByRole('alert')).toContainText('reason for rejection')
     await expect(item.locator('[name=note]')).toBeFocused()
   }
-  await button(item,'Approve').click()
+  await button(item,type === 'Events' ? 'Confirm and publish' : 'Approve').click()
   await expect(panel.getByRole('status').filter({hasText: title + ' was approved.'})).toBeVisible()
   await expect(item).toHaveCount(0)
   await expect(panel.getByRole('alert')).toHaveCount(0)
@@ -433,7 +444,11 @@ test('D · the final place cannot be claimed twice and role removal ends managem
   const {volunteer, organizer, host} = pages
   await section(volunteer,'events')
   await entry(volunteer,hosted).getByRole('link',{name:/View details/i}).click()
-  await button(volunteer, 'Register for event').click()
+  if (process.env.VITE_ENABLE_EVENT_AVAILABILITY === 'true') {
+    await expect(button(volunteer, 'Register for event')).toHaveCount(0)
+  } else {
+    await button(volunteer, 'Register for event').click()
+  }
   await expect(volunteer.getByText('This activity is full.')).toBeVisible()
   await section(organizer,'organizations-workspace')
   await button(entry(organizer, organization),'Leave organization').click()
@@ -454,7 +469,7 @@ test('D · an administrator must defer their own event to another reviewer', asy
   const item = entry(admin,title)
   await expect(item).toContainText('Another administrator must review it.')
   await expect(item).toContainText('Safe tool use, seedling care')
-  await expect(button(item,'Approve')).toHaveCount(0)
+  await expect(button(item,'Confirm and publish')).toHaveCount(0)
   await expect(button(item,'Reject')).toHaveCount(0)
 })
 
@@ -694,6 +709,7 @@ test('M16 C · reject, correct a copy, reapprove and preserve the original', asy
   await form.locator('[name=title]').fill(revised)
   await form.locator('[name=waste_handover_plan]').fill('Handover at the marked recovery center desk.')
   for (const box of await form.getByRole('checkbox').all()) await box.check()
+  if (withDocuments) await form.locator('[name=document_proposal]').setInputFiles(proposal)
   await button(form,'Submit event for review').click()
   await expect(entry(host,revised)).toContainText('Pending review')
   await review(admin,'Events',revised)
@@ -885,3 +901,59 @@ if (process.env.ECLEAN_QA_CONFIRMATION === '1') {
     } finally { mail.close() }
   })
 }
+
+test('Hosting documents stay private from selection through admin confirmation', async ({browser, baseURL}) => {
+  test.skip(!withDocuments, 'Requires candidate 13')
+  const host = await persona(browser, baseURL, 'editor', 'Activity host')
+  const admin = await persona(browser, baseURL, 'admin')
+  const title = 'Saturday neighborhood cleanup'
+  await section(host, 'event-create')
+  const form = host.locator('.event-create-form')
+  const picker = form.getByLabel('Event proposal', {exact:true})
+  await picker.setInputFiles(proposal)
+  await form.locator('[name=title]').fill(title)
+  expect(await host.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(proposal.name)
+  await host.reload()
+  await expect(picker).toHaveValue('')
+  await form.getByRole('button', {name:/4. Documents/}).click()
+  await expect(picker).toBeFocused()
+  await picker.setInputFiles({name:'plan.txt', mimeType:'text/plain', buffer:Buffer.from('text')})
+  await expect(form.getByRole('alert')).toContainText('PDF, JPEG or PNG')
+  await button(form, 'Remove Event proposal').click()
+  await expect(picker).toHaveValue('')
+  await create(host, title, null, false, {}, async form => {
+    await button(form, 'Submit event for review').click()
+    await expect(form.getByRole('alert')).toContainText('Attach at least one')
+    await picker.setInputFiles({...proposal, buffer:Buffer.from('wrong type')})
+    await button(form, 'Submit event for review').click()
+    await expect(form.getByRole('alert')).toContainText('does not match')
+    await form.locator('[name=document_permission]').setInputFiles(proposal)
+    await picker.setInputFiles(proposal)
+    await layouts(host, 'hosting-documents')
+  })
+  await expect(entry(host,title)).toContainText('Site or barangay permission')
+  await expect(host.getByRole('link',{name:'Review and confirm events'})).toHaveCount(0)
+  await section(admin, 'account')
+  await admin.getByRole('link',{name:'Review and confirm events'}).click()
+  const item = entry(admin,title)
+  await expect(item).toContainText('Hosting documents')
+  await expect(item).not.toContainText(proposal.name)
+  const downloading = admin.waitForEvent('download')
+  await button(item, 'Download Event proposal').click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toMatch(/^eclean-.*-proposal\.pdf$/)
+  expect(await readFile(await download.path())).toEqual(proposal.buffer)
+  await layouts(admin, 'event-confirmation')
+  await button(item,'Confirm and publish').click()
+  await expect(item).toHaveCount(0)
+  await expect(admin.getByText(title + ' was approved.')).toBeVisible()
+  await admin.getByRole('button',{name:/Review history/}).click()
+  await expect(entry(admin,title)).toContainText('approved')
+  const guest = await browser.newPage({baseURL})
+  await guest.route('https://eclean.invalid/**', localGateway)
+  await section(guest, 'events')
+  await entry(guest,title).getByRole('link').click()
+  await expect(guest.locator('h1')).toHaveText(title)
+  await expect(guest.getByText('Hosting documents')).toHaveCount(0)
+  await Promise.all([host.close(), admin.close(), guest.close()])
+})

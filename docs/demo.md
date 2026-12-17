@@ -2,21 +2,21 @@
 
 Use a configured test environment with separate browser profiles. Use an additional volunteer to test a full event. The unconfigured directory is read-only. Use a fictional host and group owner, a separate administrator, a delegated organizer and a volunteer who never joins the group. Confirm their current access first. Never display credentials, account IDs or private rosters to an audience.
 
-Prefix every test event and group with **DEMO**. State in the description that no gathering will take place. Use invented public meeting points, a future Philippine schedule and fictional plans. Keep the demonstration separate from real activities.
+Keep practice events in a separate local environment. The [directory fixtures](event-documents.md) cover six activities in Iligan. Use invented documents and future Philippine schedules.
 
 ## 1. Individual host
 
-1. **Host** — Sign in and save a display name in **My profile**. Choose **Manage events → Create an event → Myself (individual)**. Submit **DEMO Garden cleanup** with one online place. Include the meeting point, access route, eligibility, safety plan and waste handover.
+1. **Host** — Sign in and save a display name in **My profile**. Choose **Manage events → Create an event → Myself (individual)**. Submit **Garden cleanup** with one online place. Include the meeting point, access route, eligibility, safety plan and waste handover. In document-enabled environments attach a proposal under **Hosting documents**.
 2. **Visitor** — Refresh **Explore activities** in a signed-out browser. Confirm the pending title is absent.
-3. **Administrator** — Open **Administration → Events**. Inspect the details and confirm approval. Check **Review history**.
+3. **Administrator** — Open **Administration → Events**. Inspect the details and any files, then select **Confirm and publish**. Check **Review history**.
 4. **Volunteer** — Find the approved event, open **View details**, sign in, save a display name if needed and choose **Register for event**. Check confirmation and **My activities**. Reopening the event should show the existing registration.
 5. **Host** — Refresh **Manage events → Participants and announcements**. Confirm one registration. Post a fictional reminder and check it from the volunteer's session. A second eligible account should be unable to take the occupied place.
 
 ## 2. Organization host
 
-1. **Owner** — Submit **DEMO Community Group** in **Organizations**. Have the administrator approve it, then refresh the organization list.
+1. **Owner** — Submit **Neighborhood Garden Circle** in **Organizations**. Have the administrator approve it, then refresh the organization list.
 2. **Delegated organizer** — Agree to the role and privately share the ID from **My profile**. The owner adds this account as **Organizer** and confirms consent. Keep the volunteer outside the group.
-3. **Organizer** — Choose **Create an event → Event host → Organization**, select the group and submit **DEMO Neighborhood cleanup**. Repeat the public visibility and approval checks.
+3. **Organizer** — Choose **Create an event → Event host → Organization**, select the group and submit **Neighborhood cleanup**. Repeat the public visibility and approval checks.
 4. **Volunteer** — Register without joining the group. Verify that the authorized organizer sees the participant, while an unrelated account cannot open management or administrator functions.
 
 ## 3. Changes, records and cleanup

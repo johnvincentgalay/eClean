@@ -11,6 +11,7 @@ For public examples, leave both Supabase variables blank. To work against an aut
 | `VITE_ENABLE_EVENT_AVAILABILITY` | Omit until the optional availability RPC is applied and verified. Then set to `true` to request remaining places. |
 | `VITE_ENABLE_PRIVATE_EVIDENCE` | Omit for the standard build. Enable with `true` only in an environment prepared to test [private uploads](completion.md). |
 | `VITE_ENABLE_HOST_FEEDBACK` | Keep off on 09 and 10. Requires Candidate 11 and its acceptance checks. |
+| `VITE_ENABLE_EVENT_DOCUMENTS` | Set to `true` with [candidate 13](../supabase/candidates/20261217163000_eclean_13_event_documents.sql). See [setup and testing](event-documents.md). |
 | `VITE_ENABLE_LOCATION_EVIDENCE` | Keep off until 11 and 12, host feedback and private site transfers have been verified. |
 
 Vite compiles these settings into public assets. Keep account passwords, database credentials, secret keys and service-role credentials out of Vite, source control, test reports and browser traces. Rebuild after configuration changes. Use `npm ci` and `npm run dev` at the repository root.
