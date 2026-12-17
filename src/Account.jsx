@@ -11,6 +11,29 @@ import { ForgotPassword } from './PasswordRecovery.jsx'
 import Updates from './Updates.jsx'
 import WorkspaceNav, { useWorkspaceNavigation } from './WorkspaceNav.jsx'
 
+import { usePublicEvents } from './usePublicEvents.js'
+import { activityStatus } from './workspace-navigation.js'
+import { displayManila } from './event-time.js'
+
+function UpcomingActivities() {
+  const { items, loading, error, refresh } = usePublicEvents()
+  const now = Date.now()
+  const upcoming = items.filter(item => activityStatus(item, now) === 'Upcoming').slice(0, 3)
+  return <section className="work-card" aria-label="Upcoming activities">
+    <div className="section-heading">
+      <h3>Upcoming activities</h3>
+      <button type="button" className="secondary-btn" disabled={loading} onClick={refresh}>Refresh activities</button>
+    </div>
+    {error ? <p role="alert">{error}</p> : upcoming.length ? upcoming.map(item =>
+      <p key={item.id}>
+        <a href={'#activity/' + item.id}>{item.title}</a><br/>
+        <time dateTime={item.starts_at}>{displayManila(item.starts_at)} PHT</time> · {item.location}
+      </p>
+    ) : <p>{loading ? 'Loading activities…' : 'No upcoming activities yet.'}</p>}
+    <a className="secondary-btn" href="#events">Explore all activities</a>
+  </section>
+}
+
 export default function Account({ user, ready, expired, signingOut, signOut, signOutError, hash, onProfileSaved }) {
   if (!supabase) return <section className="workspace work-card auth-card" id="account">
     <Icon name="users" size={28}/><h1>Community workspace</h1>
@@ -152,6 +175,7 @@ function Workspace({ user, hash, onProfileSaved, signOut, signingOut }) {
           </div>
         </div>
         <Metrics scope="volunteer" revision={revision} />
+        <UpcomingActivities/>
         <Updates userId={user.id}/>
       </section>}
       <section id="profile-workspace" hidden={active !== 'profile-workspace'} aria-label="Account and profile">
